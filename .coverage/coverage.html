@@ -1,0 +1,628 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>cmd: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/archetypon/e-roga/cmd/cmd.go (0.0%)</option>
+				
+				<option value="file1">github.com/archetypon/e-roga/cmd/database.go (0.0%)</option>
+				
+				<option value="file2">github.com/archetypon/e-roga/cmd/router.go (0.0%)</option>
+				
+				<option value="file3">github.com/archetypon/e-roga/cmd/server.go (0.0%)</option>
+				
+				<option value="file4">github.com/archetypon/e-roga/cmd/workout.go (0.0%)</option>
+				
+				<option value="file5">github.com/archetypon/e-roga/internal/database/database.go (55.3%)</option>
+				
+				<option value="file6">github.com/archetypon/e-roga/internal/workout/handler.go (0.0%)</option>
+				
+				<option value="file7">github.com/archetypon/e-roga/internal/workout/repository.go (91.7%)</option>
+				
+				<option value="file8">github.com/archetypon/e-roga/internal/workout/service.go (0.0%)</option>
+				
+				<option value="file9">github.com/archetypon/e-roga/main.go (0.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">no coverage</span>
+				<span class="cov1">low coverage</span>
+				<span class="cov2">*</span>
+				<span class="cov3">*</span>
+				<span class="cov4">*</span>
+				<span class="cov5">*</span>
+				<span class="cov6">*</span>
+				<span class="cov7">*</span>
+				<span class="cov8">*</span>
+				<span class="cov9">*</span>
+				<span class="cov10">high coverage</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package cmd
+
+import (
+        "errors"
+        "fmt"
+)
+
+func Execute() (result error) {
+        <span class="cov0" title="0">db, sqlDB, err := initializeDatabase()
+        if err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
+        <span class="cov0" title="0">defer func() </span>{
+                <span class="cov0" title="0">if err := sqlDB.Close(); err != nil </span>{
+                        <span class="cov0" title="0">result = errors.Join(result, fmt.Errorf("close database connection: %w", err))
+</span>                }
+        }()
+
+        <span class="cov0" title="0">workoutHandler := buildWorkoutHandler(db)
+        routerBuilder := newRouterBuilder()
+        routerBuilder.setWorkoutrouter(workoutHandler)
+        router := routerBuilder.build()
+</span>
+        <span class="cov0" title="0">return startServer(router)</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package cmd
+
+import (
+        "database/sql"
+        "errors"
+        "fmt"
+
+        "github.com/archetypon/e-roga/internal/database"
+        "gorm.io/gorm"
+)
+
+func initializeDatabase() (*gorm.DB, *sql.DB, error) {
+        <span class="cov0" title="0">db, err := database.Open()
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, nil, fmt.Errorf("error opening database: %w", err)
+</span>        }
+
+        <span class="cov0" title="0">sqlDB, err := db.DB()
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, nil, fmt.Errorf("get database connection pool: %w", err)
+</span>        }
+
+        <span class="cov0" title="0">if err := database.AutoMigrate(db); err != nil </span>{
+                <span class="cov0" title="0">if closeErr := sqlDB.Close(); closeErr != nil </span>{
+                        <span class="cov0" title="0">err = errors.Join(err, fmt.Errorf("close database connection: %w", closeErr))
+</span>                }
+                <span class="cov0" title="0">return nil, nil, err</span>
+        }
+
+        <span class="cov0" title="0">return db, sqlDB, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package cmd
+
+import (
+        "github.com/archetypon/e-roga/internal/workout"
+        "github.com/gin-gonic/gin"
+)
+
+type IRouteBuilder interface {
+        setWorkoutrouter(*workout.Handler)
+        build() *gin.Engine
+}
+
+type RouterBuilder struct {
+        router gin.Engine
+        v1api  gin.RouterGroup
+}
+
+func newRouterBuilder() *RouterBuilder {
+        <span class="cov0" title="0">return &amp;RouterBuilder{
+                router: *gin.Default(),
+                v1api:  *gin.Default().Group("/api/v1"),
+</span>        }
+}
+
+func (routeBuilder *RouterBuilder) setWorkoutrouter(handler *workout.Handler) {
+
+        <span class="cov0" title="0">api := routeBuilder.v1api
+</span>        {
+                <span class="cov0" title="0">workouts := api.Group("/workouts")
+                workouts.POST("", handler.Create)
+                workouts.GET("/:id", handler.GetByID)
+                workouts.GET("", handler.ListByUser)
+</span>        }
+
+}
+
+func (r *RouterBuilder) build() *gin.Engine {
+        <span class="cov0" title="0">return &amp;r.router
+</span>}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package cmd
+
+import (
+        "errors"
+        "fmt"
+        "net/http"
+        "time"
+)
+
+func startServer(handler http.Handler) error {
+        <span class="cov0" title="0">server := &amp;http.Server{
+                Addr:         ":8080",
+                Handler:      handler,
+                ReadTimeout:  5 * time.Second,
+                WriteTimeout: 10 * time.Second,
+</span>        }
+
+        <span class="cov0" title="0">if err := server.ListenAndServe(); err != nil &amp;&amp; !errors.Is(err, http.ErrServerClosed) </span>{
+                <span class="cov0" title="0">return fmt.Errorf("server error: %w", err)
+</span>        }
+        <span class="cov0" title="0">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package cmd
+
+import (
+        "github.com/archetypon/e-roga/internal/workout"
+        "gorm.io/gorm"
+)
+
+func buildWorkoutHandler(db *gorm.DB) *workout.Handler {
+        <span class="cov0" title="0">repo := workout.NewRepository(db)
+        service := workout.NewService(repo)
+        return workout.NewHandler(service)
+</span>}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package database
+
+import (
+        "context"
+        "database/sql"
+        "errors"
+        "fmt"
+        "os"
+        "strings"
+        "time"
+
+        "github.com/archetypon/e-roga/internal/workout"
+        "gorm.io/driver/postgres"
+        "gorm.io/driver/sqlite"
+        "gorm.io/gorm"
+)
+
+type databaseStrategy interface {
+        dialector() (gorm.Dialector, error)
+        configurePool(*sql.DB)
+}
+
+type postgresStrategy struct{}
+
+func (postgresStrategy) dialector() (gorm.Dialector, error) {
+        <span class="cov0" title="0">dsn := strings.TrimSpace(os.Getenv("DATABASE_URL"))
+        if dsn == "" </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("DATABASE_URL must be set for APP_PROFILE=prod")
+</span>        }
+        <span class="cov0" title="0">return postgres.Open(dsn), nil</span>
+}
+
+func (postgresStrategy) configurePool(db *sql.DB) {
+        <span class="cov0" title="0">db.SetMaxOpenConns(25)
+        db.SetMaxIdleConns(5)
+        db.SetConnMaxIdleTime(5 * time.Minute)
+        db.SetConnMaxLifetime(time.Hour)
+</span>}
+
+type sqliteMemoryStrategy struct{}
+
+func (sqliteMemoryStrategy) dialector() (gorm.Dialector, error) {
+        <span class="cov8" title="1">return sqlite.Open(":memory:"), nil
+</span>}
+
+func (sqliteMemoryStrategy) configurePool(db *sql.DB) {
+        // SQLite's in-memory database belongs to one connection.
+        <span class="cov8" title="1">db.SetMaxOpenConns(1)
+        db.SetMaxIdleConns(1)
+</span>}
+
+var databaseStrategies = map[string]databaseStrategy{
+        "prod": postgresStrategy{},
+        "test": sqliteMemoryStrategy{},
+}
+
+func Open() (*gorm.DB, error) {
+        <span class="cov8" title="1">profile := strings.TrimSpace(os.Getenv("APP_PROFILE"))
+        if profile == "" </span>{
+                <span class="cov0" title="0">profile = "prod"
+</span>        }
+
+        <span class="cov8" title="1">strategy, ok := databaseStrategies[profile]
+        if !ok </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("unsupported APP_PROFILE %q: expected prod or test", profile)
+</span>        }
+        <span class="cov8" title="1">dialector, err := strategy.dialector()
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+
+        <span class="cov8" title="1">db, err := gorm.Open(dialector, &amp;gorm.Config{
+                DisableAutomaticPing: true,
+        })
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("initialize %s database connection: %w", profile, err)
+</span>        }
+
+        <span class="cov8" title="1">sqlDB, err := db.DB()
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("get %s database connection pool: %w", profile, err)
+</span>        }
+        <span class="cov8" title="1">strategy.configurePool(sqlDB)
+</span>
+        <span class="cov8" title="1">ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+        defer cancel()
+        if err := sqlDB.PingContext(ctx); err != nil </span>{
+                <span class="cov0" title="0">if closeErr := sqlDB.Close(); closeErr != nil </span>{
+                        <span class="cov0" title="0">err = errors.Join(err, fmt.Errorf("close failed connection: %w", closeErr))
+</span>                }
+                <span class="cov0" title="0">return nil, fmt.Errorf("connect to %s database: %w", profile, err)</span>
+        }
+
+        <span class="cov8" title="1">return db, nil</span>
+}
+
+func AutoMigrate(db *gorm.DB) error {
+        <span class="cov8" title="1">models := []any{
+                &amp;workout.Workout{},
+                &amp;workout.WorkoutSet{},
+</span>        }
+        <span class="cov8" title="1">if err := db.AutoMigrate(models...); err != nil </span>{
+                <span class="cov0" title="0">return fmt.Errorf("auto-migrate database schema: %w", err)
+</span>        }
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package workout
+
+import (
+        "errors"
+        "net/http"
+        "strings"
+        "time"
+        "uuid"
+
+        "github.com/gin-gonic/gin"
+        "gorm.io/gorm"
+)
+
+type Handler struct {
+        service *Service
+}
+
+func NewHandler(service *Service) *Handler {
+        <span class="cov0" title="0">return &amp;Handler{service: service}
+</span>}
+
+type createWorkoutRequest struct {
+        User  string             `json:"user" binding:"required"`
+        Title string             `json:"title" binding:"required"`
+        Notes string             `json:"notes"`
+        Date  time.Time          `json:"date"`
+        Sets  []createSetRequest `json:"sets"`
+}
+
+type createSetRequest struct {
+        ID        uuid.UUID `json:"id" binding:"required"`
+        SetNumber int       `json:"set_number"`
+        Reps      int       `json:"reps" binding:"required"`
+        UoM       UoMType   `json:"uom" binding:"required"`
+        Load      float32   `json:"load" binding:"required"`
+        Notes     string    `json:"notes"`
+}
+
+func (h *Handler) Create(c *gin.Context) {
+        <span class="cov0" title="0">var req createWorkoutRequest
+        if err := c.ShouldBindJSON(&amp;req); err != nil </span>{
+                <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+                return
+</span>        }
+        <span class="cov0" title="0">sets := make([]WorkoutSet, len(req.Sets))
+        for i, s := range req.Sets </span>{
+                <span class="cov0" title="0">sets[i] = WorkoutSet{
+                        ID:        uuid.New(),
+                        SetNumber: s.SetNumber,
+                        Reps:      s.Reps,
+                        Load:      s.Load,
+</span>                }
+        }
+
+        <span class="cov0" title="0">created, err := h.service.CreateWorkout(c.Request.Context(), CreateWorkoutInput{
+                User:  req.User,
+                Title: req.Title,
+                Notes: req.Notes,
+                Date:  req.Date,
+                Sets:  sets,
+        })
+        if err != nil </span>{
+                <span class="cov0" title="0">h.handleError(c, err)
+                return
+</span>        }
+
+        <span class="cov0" title="0">c.JSON(http.StatusCreated, created)</span>
+}
+
+func (h *Handler) GetByID(c *gin.Context) {
+        <span class="cov0" title="0">id, err := uuid.Parse(c.Param("id"))
+        if err != nil </span>{
+                <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workout id"})
+                return
+</span>        }
+
+        <span class="cov0" title="0">found, err := h.service.GetWorkout(c.Request.Context(), id)
+        if err != nil </span>{
+                <span class="cov0" title="0">h.handleError(c, err)
+                return
+</span>        }
+
+        <span class="cov0" title="0">c.JSON(http.StatusOK, found)</span>
+}
+
+func (h *Handler) ListByUser(c *gin.Context) {
+        <span class="cov0" title="0">user := strings.TrimSpace(c.Query("user"))
+        if user == "" </span>{
+                <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": "valid user query param is required"})
+                return
+</span>        }
+
+        <span class="cov0" title="0">workouts, err := h.service.ListUserWorkouts(c.Request.Context(), user)
+        if err != nil </span>{
+                <span class="cov0" title="0">h.handleError(c, err)
+                return
+</span>        }
+
+        <span class="cov0" title="0">c.JSON(http.StatusOK, workouts)</span>
+}
+
+func (h *Handler) handleError(c *gin.Context, err error) {
+        <span class="cov0" title="0">switch </span>{
+        case errors.Is(err, ErrInvalidTitle), errors.Is(err, ErrInvalidSet):
+                <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})</span>
+        case errors.Is(err, gorm.ErrRecordNotFound):
+                <span class="cov0" title="0">c.JSON(http.StatusNotFound, gin.H{"error": "workout not found"})</span>
+        default:
+                <span class="cov0" title="0">c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package workout
+
+import (
+        "context"
+        "uuid"
+
+        "gorm.io/gorm"
+)
+
+type Repository interface {
+        Create(ctx context.Context, w *Workout) error
+        GetByID(ctx context.Context, id uuid.UUID) (*Workout, error)
+        ListByUser(ctx context.Context, user string) ([]Workout, error)
+}
+
+type gormRepository struct {
+        db *gorm.DB
+}
+
+func NewRepository(db *gorm.DB) Repository {
+        <span class="cov10" title="4">return &amp;gormRepository{db: db}
+</span>}
+
+func (r *gormRepository) Create(ctx context.Context, w *Workout) error {
+        <span class="cov1" title="1">return r.db.WithContext(ctx).Create(w).Error
+</span>}
+
+func (r *gormRepository) GetByID(ctx context.Context, id uuid.UUID) (*Workout, error) {
+        <span class="cov5" title="2">var w Workout
+        err := r.db.WithContext(ctx).
+                Preload("Sets").
+                First(&amp;w, "id = ?", id).Error
+        if err != nil </span>{
+                <span class="cov1" title="1">return nil, err
+</span>        }
+        <span class="cov1" title="1">return &amp;w, nil</span>
+}
+
+func (r *gormRepository) ListByUser(ctx context.Context, user string) ([]Workout, error) {
+        <span class="cov5" title="2">var workouts []Workout
+        err := r.db.WithContext(ctx).
+                Preload("Sets").
+                Where("user = ?", user).
+                Order("date DESC").
+                Find(&amp;workouts).Error
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+        <span class="cov5" title="2">return workouts, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package workout
+
+import (
+        "context"
+        "errors"
+        "strings"
+        "time"
+        "uuid"
+)
+
+var (
+        ErrInvalidTitle = errors.New("workout title is required")
+        ErrInvalidSet   = errors.New("set reps and weight must be valid")
+)
+
+type CreateWorkoutInput struct {
+        User  string
+        Title string
+        Notes string
+        Date  time.Time
+        Sets  []WorkoutSet
+}
+
+type Service struct {
+        repo Repository
+}
+
+func NewService(repo Repository) *Service {
+        <span class="cov0" title="0">return &amp;Service{repo: repo}
+</span>}
+
+func (s *Service) CreateWorkout(ctx context.Context, input CreateWorkoutInput) (*Workout, error) {
+        <span class="cov0" title="0">title := strings.TrimSpace(input.Title)
+        if title == "" </span>{
+                <span class="cov0" title="0">return nil, ErrInvalidTitle
+</span>        }
+
+        <span class="cov0" title="0">for _, set := range input.Sets </span>{
+                <span class="cov0" title="0">if set.Reps &lt;= 0 || set.Load &lt; 0 || set.ID.String() == "" </span>{
+                        <span class="cov0" title="0">return nil, ErrInvalidSet
+</span>                }
+        }
+
+        <span class="cov0" title="0">workoutDate := input.Date
+        if workoutDate.IsZero() </span>{
+                <span class="cov0" title="0">workoutDate = time.Now()
+</span>        }
+
+        <span class="cov0" title="0">w := &amp;Workout{
+                ID:    uuid.New(),
+                User:  input.User,
+                Title: title,
+                Notes: strings.TrimSpace(input.Notes),
+                Date:  workoutDate,
+                Sets:  input.Sets,
+</span>        }
+
+        <span class="cov0" title="0">if err := s.repo.Create(ctx, w); err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+
+        <span class="cov0" title="0">return w, nil</span>
+}
+
+func (s *Service) GetWorkout(ctx context.Context, id uuid.UUID) (*Workout, error) {
+        <span class="cov0" title="0">return s.repo.GetByID(ctx, id)
+</span>}
+
+func (s *Service) ListUserWorkouts(ctx context.Context, user string) ([]Workout, error) {
+        <span class="cov0" title="0">return s.repo.ListByUser(ctx, user)
+</span>}
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">package main
+
+import (
+        "log"
+
+        "github.com/archetypon/e-roga/cmd"
+)
+
+func main() {
+        <span class="cov0" title="0">if err := cmd.Execute(); err != nil </span>{
+                <span class="cov0" title="0">log.Fatal(err)
+</span>        }
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>

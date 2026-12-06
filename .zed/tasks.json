@@ -1,0 +1,11 @@
+[
+  {
+    "label": "Go: Test All & Coverage Report",
+    "command": "mkdir -p .coverage && go test -race -coverprofile=.coverage/coverage.out ./... && go tool cover -func=.coverage/coverage.out && go tool cover -html=.coverage/coverage.out -o .coverage/coverage.html",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "show_command": true,
+    "show_summary": true
+  }
+]

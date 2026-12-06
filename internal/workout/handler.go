@@ -1,0 +1,114 @@
+package workout
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+type Handler struct {
+	service *Service
+}
+
+func NewHandler(service *Service) *Handler {
+	return &Handler{service: service}
+}
+
+type createWorkoutRequest struct {
+	ID    uuid.UUID          `json:"id"`
+	User  string             `json:"user" binding:"required"`
+	Title string             `json:"title" binding:"required"`
+	Notes string             `json:"notes"`
+	Date  time.Time          `json:"date"`
+	Sets  []createSetRequest `json:"sets"`
+}
+
+type createSetRequest struct {
+	ID        uuid.UUID `json:"id"`
+	SetNumber uint8     `json:"set_number"`
+	Reps      uint16    `json:"reps" binding:"required"`
+	UoM       UoMType   `json:"uom" binding:"required"`
+	Load      float32   `json:"load" binding:"required"`
+	Notes     string    `json:"notes"`
+}
+
+func (h *Handler) Create(c *gin.Context) {
+	var req createWorkoutRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	sets := make([]WorkoutSet, len(req.Sets))
+	for i, s := range req.Sets {
+		sets[i] = WorkoutSet{
+			ID:        uuid.New(),
+			SetNumber: s.SetNumber,
+			Reps:      s.Reps,
+			UoM:       s.UoM,
+			Load:      s.Load,
+			Notes:     s.Notes,
+		}
+	}
+
+	created, err := h.service.CreateWorkout(c.Request.Context(), CreateWorkoutInput{
+		User:  req.User,
+		Title: req.Title,
+		Notes: req.Notes,
+		Date:  req.Date,
+		Sets:  sets,
+	})
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusCreated, created)
+}
+
+func (h *Handler) GetByID(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workout id"})
+		return
+	}
+
+	found, err := h.service.GetWorkout(c.Request.Context(), id)
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, found)
+}
+
+func (h *Handler) ListByUser(c *gin.Context) {
+	user := strings.TrimSpace(c.Query("user"))
+	if user == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "valid user query param is required"})
+		return
+	}
+
+	workouts, err := h.service.ListUserWorkouts(c.Request.Context(), user)
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, workouts)
+}
+
+func (h *Handler) handleError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, ErrInvalidTitle), errors.Is(err, ErrInvalidSet), errors.Is(err, ErrNoData):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": "workout not found"})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+	}
+}
