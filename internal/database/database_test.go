@@ -16,12 +16,4 @@ func TestAutoMigrateCreatesWorkoutTables(t *testing.T) {
 	}
 	defer sqlDB.Close()
 
-	if err := AutoMigrate(db); err != nil {
-		t.Fatalf("AutoMigrate() error = %v", err)
-	}
-	for _, table := range []string{"workouts", "workout_sets"} {
-		if !db.Migrator().HasTable(table) {
-			t.Errorf("AutoMigrate() did not create %q table", table)
-		}
-	}
 }

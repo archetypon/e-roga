@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/archetypon/e-roga/internal/workout"
 	"gorm.io/driver/postgres"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -92,15 +91,4 @@ func Open() (*gorm.DB, error) {
 	}
 
 	return db, nil
-}
-
-func AutoMigrate(db *gorm.DB) error {
-	models := []any{
-		&workout.Workout{},
-		&workout.WorkoutSet{},
-	}
-	if err := db.AutoMigrate(models...); err != nil {
-		return fmt.Errorf("auto-migrate database schema: %w", err)
-	}
-	return nil
 }

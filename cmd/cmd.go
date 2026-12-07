@@ -16,7 +16,15 @@ func Execute() (result error) {
 		}
 	}()
 
+	if err := Migrate(db); err != nil {
+		if closeErr := sqlDB.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("close database connection: %w", closeErr))
+		}
+		return err
+	}
+
 	workoutHandler := buildWorkoutHandler(db)
+
 	routerBuilder := newRouterBuilder()
 	routerBuilder.setWorkoutrouter(workoutHandler)
 	router := routerBuilder.build()

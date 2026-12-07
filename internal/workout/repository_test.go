@@ -12,7 +12,7 @@ import (
 	"time"
 	"uuid"
 
-	"gorm.io/driver/sqlite"
+	"github.com/archetypon/e-roga/internal/database"
 	"gorm.io/gorm"
 )
 
@@ -20,27 +20,27 @@ import (
 var repositoryFixtures embed.FS
 
 var db *gorm.DB
-var sqlDB *sql.DB
 
 func newTestRepository() {
 	var err error
-	db, err = gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	db, err = database.Open()
+
 	if err != nil {
 		log.Fatal(fmt.Errorf("open database: %w", err))
 	}
-	sqlDB, err = db.DB()
-	if err != nil {
-		log.Fatal(fmt.Errorf("get sql database: %w", err))
-	}
-	sqlDB.SetMaxOpenConns(1)
-	sqlDB.SetMaxIdleConns(1)
 
-	if err := db.AutoMigrate(&Workout{}, &WorkoutSet{}); err != nil {
-		log.Fatal(fmt.Errorf("automigrate: %w", err))
+	models := []any{
+		&Workout{},
+		&WorkoutSet{},
 	}
+	if err := db.AutoMigrate(models...); err != nil {
+		log.Fatal(fmt.Errorf("auto-migrate database schema: %w", err))
+	}
+
 }
 
 func closeTestRepository() {
+	sqlDB, _ := db.DB()
 	if err := sqlDB.Close(); err != nil {
 		log.Fatal(fmt.Errorf("close database connection: %w", err))
 	}

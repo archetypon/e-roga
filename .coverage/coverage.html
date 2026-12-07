@@ -59,21 +59,25 @@
 				
 				<option value="file1">github.com/archetypon/e-roga/cmd/database.go (0.0%)</option>
 				
-				<option value="file2">github.com/archetypon/e-roga/cmd/router.go (0.0%)</option>
+				<option value="file2">github.com/archetypon/e-roga/cmd/migration.go (0.0%)</option>
 				
-				<option value="file3">github.com/archetypon/e-roga/cmd/server.go (0.0%)</option>
+				<option value="file3">github.com/archetypon/e-roga/cmd/router.go (0.0%)</option>
 				
-				<option value="file4">github.com/archetypon/e-roga/cmd/workout.go (0.0%)</option>
+				<option value="file4">github.com/archetypon/e-roga/cmd/server.go (0.0%)</option>
 				
-				<option value="file5">github.com/archetypon/e-roga/internal/database/database.go (55.3%)</option>
+				<option value="file5">github.com/archetypon/e-roga/cmd/workout.go (0.0%)</option>
 				
-				<option value="file6">github.com/archetypon/e-roga/internal/workout/handler.go (0.0%)</option>
+				<option value="file6">github.com/archetypon/e-roga/internal/database/database.go (52.9%)</option>
 				
-				<option value="file7">github.com/archetypon/e-roga/internal/workout/repository.go (91.7%)</option>
+				<option value="file7">github.com/archetypon/e-roga/internal/workout/handler.go (94.3%)</option>
 				
-				<option value="file8">github.com/archetypon/e-roga/internal/workout/service.go (0.0%)</option>
+				<option value="file8">github.com/archetypon/e-roga/internal/workout/model.go (100.0%)</option>
 				
-				<option value="file9">github.com/archetypon/e-roga/main.go (0.0%)</option>
+				<option value="file9">github.com/archetypon/e-roga/internal/workout/repository.go (91.7%)</option>
+				
+				<option value="file10">github.com/archetypon/e-roga/internal/workout/service.go (100.0%)</option>
+				
+				<option value="file11">github.com/archetypon/e-roga/main.go (0.0%)</option>
 				
 				</select>
 			</div>
@@ -114,8 +118,16 @@ func Execute() (result error) {
 </span>                }
         }()
 
+        <span class="cov0" title="0">if err := Migrate(db); err != nil </span>{
+                <span class="cov0" title="0">if closeErr := sqlDB.Close(); closeErr != nil </span>{
+                        <span class="cov0" title="0">err = errors.Join(err, fmt.Errorf("close database connection: %w", closeErr))
+</span>                }
+                <span class="cov0" title="0">return err</span>
+        }
+
         <span class="cov0" title="0">workoutHandler := buildWorkoutHandler(db)
-        routerBuilder := newRouterBuilder()
+</span>
+        <span class="cov0" title="0">routerBuilder := newRouterBuilder()
         routerBuilder.setWorkoutrouter(workoutHandler)
         router := routerBuilder.build()
 </span>
@@ -127,7 +139,6 @@ func Execute() (result error) {
 
 import (
         "database/sql"
-        "errors"
         "fmt"
 
         "github.com/archetypon/e-roga/internal/database"
@@ -145,18 +156,32 @@ func initializeDatabase() (*gorm.DB, *sql.DB, error) {
                 <span class="cov0" title="0">return nil, nil, fmt.Errorf("get database connection pool: %w", err)
 </span>        }
 
-        <span class="cov0" title="0">if err := database.AutoMigrate(db); err != nil </span>{
-                <span class="cov0" title="0">if closeErr := sqlDB.Close(); closeErr != nil </span>{
-                        <span class="cov0" title="0">err = errors.Join(err, fmt.Errorf("close database connection: %w", closeErr))
-</span>                }
-                <span class="cov0" title="0">return nil, nil, err</span>
-        }
-
         <span class="cov0" title="0">return db, sqlDB, nil</span>
 }
 </pre>
 		
 		<pre class="file" id="file2" style="display: none">package cmd
+
+import (
+        "fmt"
+
+        "github.com/archetypon/e-roga/internal/workout"
+        "gorm.io/gorm"
+)
+
+func Migrate(db *gorm.DB) error {
+        <span class="cov0" title="0">models := []any{
+                &amp;workout.Workout{},
+                &amp;workout.WorkoutSet{},
+</span>        }
+        <span class="cov0" title="0">if err := db.AutoMigrate(models...); err != nil </span>{
+                <span class="cov0" title="0">return fmt.Errorf("auto-migrate database schema: %w", err)
+</span>        }
+        <span class="cov0" title="0">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package cmd
 
 import (
         "github.com/archetypon/e-roga/internal/workout"
@@ -197,7 +222,7 @@ func (r *RouterBuilder) build() *gin.Engine {
 </span>}
 </pre>
 		
-		<pre class="file" id="file3" style="display: none">package cmd
+		<pre class="file" id="file4" style="display: none">package cmd
 
 import (
         "errors"
@@ -221,7 +246,7 @@ func startServer(handler http.Handler) error {
 }
 </pre>
 		
-		<pre class="file" id="file4" style="display: none">package cmd
+		<pre class="file" id="file5" style="display: none">package cmd
 
 import (
         "github.com/archetypon/e-roga/internal/workout"
@@ -235,7 +260,7 @@ func buildWorkoutHandler(db *gorm.DB) *workout.Handler {
 </span>}
 </pre>
 		
-		<pre class="file" id="file5" style="display: none">package database
+		<pre class="file" id="file6" style="display: none">package database
 
 import (
         "context"
@@ -246,7 +271,6 @@ import (
         "strings"
         "time"
 
-        "github.com/archetypon/e-roga/internal/workout"
         "gorm.io/driver/postgres"
         "gorm.io/driver/sqlite"
         "gorm.io/gorm"
@@ -294,7 +318,7 @@ var databaseStrategies = map[string]databaseStrategy{
 func Open() (*gorm.DB, error) {
         <span class="cov8" title="1">profile := strings.TrimSpace(os.Getenv("APP_PROFILE"))
         if profile == "" </span>{
-                <span class="cov0" title="0">profile = "prod"
+                <span class="cov0" title="0">profile = "test"
 </span>        }
 
         <span class="cov8" title="1">strategy, ok := databaseStrategies[profile]
@@ -330,20 +354,9 @@ func Open() (*gorm.DB, error) {
 
         <span class="cov8" title="1">return db, nil</span>
 }
-
-func AutoMigrate(db *gorm.DB) error {
-        <span class="cov8" title="1">models := []any{
-                &amp;workout.Workout{},
-                &amp;workout.WorkoutSet{},
-</span>        }
-        <span class="cov8" title="1">if err := db.AutoMigrate(models...); err != nil </span>{
-                <span class="cov0" title="0">return fmt.Errorf("auto-migrate database schema: %w", err)
-</span>        }
-        <span class="cov8" title="1">return nil</span>
-}
 </pre>
 		
-		<pre class="file" id="file6" style="display: none">package workout
+		<pre class="file" id="file7" style="display: none">package workout
 
 import (
         "errors"
@@ -361,10 +374,11 @@ type Handler struct {
 }
 
 func NewHandler(service *Service) *Handler {
-        <span class="cov0" title="0">return &amp;Handler{service: service}
+        <span class="cov10" title="12">return &amp;Handler{service: service}
 </span>}
 
 type createWorkoutRequest struct {
+        ID    uuid.UUID          `json:"id"`
         User  string             `json:"user" binding:"required"`
         Title string             `json:"title" binding:"required"`
         Notes string             `json:"notes"`
@@ -373,31 +387,33 @@ type createWorkoutRequest struct {
 }
 
 type createSetRequest struct {
-        ID        uuid.UUID `json:"id" binding:"required"`
-        SetNumber int       `json:"set_number"`
-        Reps      int       `json:"reps" binding:"required"`
+        ID        uuid.UUID `json:"id"`
+        SetNumber uint8     `json:"set_number"`
+        Reps      uint16    `json:"reps" binding:"required"`
         UoM       UoMType   `json:"uom" binding:"required"`
         Load      float32   `json:"load" binding:"required"`
         Notes     string    `json:"notes"`
 }
 
 func (h *Handler) Create(c *gin.Context) {
-        <span class="cov0" title="0">var req createWorkoutRequest
+        <span class="cov6" title="5">var req createWorkoutRequest
         if err := c.ShouldBindJSON(&amp;req); err != nil </span>{
-                <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+                <span class="cov3" title="2">c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
                 return
 </span>        }
-        <span class="cov0" title="0">sets := make([]WorkoutSet, len(req.Sets))
+        <span class="cov4" title="3">sets := make([]WorkoutSet, len(req.Sets))
         for i, s := range req.Sets </span>{
-                <span class="cov0" title="0">sets[i] = WorkoutSet{
+                <span class="cov3" title="2">sets[i] = WorkoutSet{
                         ID:        uuid.New(),
                         SetNumber: s.SetNumber,
                         Reps:      s.Reps,
+                        UoM:       s.UoM,
                         Load:      s.Load,
+                        Notes:     s.Notes,
 </span>                }
         }
 
-        <span class="cov0" title="0">created, err := h.service.CreateWorkout(c.Request.Context(), CreateWorkoutInput{
+        <span class="cov4" title="3">created, err := h.service.CreateWorkout(c.Request.Context(), CreateWorkoutInput{
                 User:  req.User,
                 Title: req.Title,
                 Notes: req.Notes,
@@ -405,58 +421,129 @@ func (h *Handler) Create(c *gin.Context) {
                 Sets:  sets,
         })
         if err != nil </span>{
-                <span class="cov0" title="0">h.handleError(c, err)
+                <span class="cov3" title="2">h.handleError(c, err)
                 return
 </span>        }
 
-        <span class="cov0" title="0">c.JSON(http.StatusCreated, created)</span>
+        <span class="cov1" title="1">c.JSON(http.StatusCreated, created)</span>
 }
 
 func (h *Handler) GetByID(c *gin.Context) {
-        <span class="cov0" title="0">id, err := uuid.Parse(c.Param("id"))
+        <span class="cov4" title="3">id, err := uuid.Parse(c.Param("id"))
         if err != nil </span>{
-                <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workout id"})
+                <span class="cov1" title="1">c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workout id"})
                 return
 </span>        }
 
-        <span class="cov0" title="0">found, err := h.service.GetWorkout(c.Request.Context(), id)
+        <span class="cov3" title="2">found, err := h.service.GetWorkout(c.Request.Context(), id)
         if err != nil </span>{
-                <span class="cov0" title="0">h.handleError(c, err)
+                <span class="cov1" title="1">h.handleError(c, err)
                 return
 </span>        }
 
-        <span class="cov0" title="0">c.JSON(http.StatusOK, found)</span>
+        <span class="cov1" title="1">c.JSON(http.StatusOK, found)</span>
 }
 
 func (h *Handler) ListByUser(c *gin.Context) {
-        <span class="cov0" title="0">user := strings.TrimSpace(c.Query("user"))
+        <span class="cov3" title="2">user := strings.TrimSpace(c.Query("user"))
         if user == "" </span>{
-                <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": "valid user query param is required"})
+                <span class="cov1" title="1">c.JSON(http.StatusBadRequest, gin.H{"error": "valid user query param is required"})
                 return
 </span>        }
 
-        <span class="cov0" title="0">workouts, err := h.service.ListUserWorkouts(c.Request.Context(), user)
+        <span class="cov1" title="1">workouts, err := h.service.ListUserWorkouts(c.Request.Context(), user)
         if err != nil </span>{
                 <span class="cov0" title="0">h.handleError(c, err)
                 return
 </span>        }
 
-        <span class="cov0" title="0">c.JSON(http.StatusOK, workouts)</span>
+        <span class="cov1" title="1">c.JSON(http.StatusOK, workouts)</span>
 }
 
 func (h *Handler) handleError(c *gin.Context, err error) {
-        <span class="cov0" title="0">switch </span>{
-        case errors.Is(err, ErrInvalidTitle), errors.Is(err, ErrInvalidSet):
-                <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})</span>
+        <span class="cov8" title="8">switch </span>{
+        case errors.Is(err, ErrInvalidTitle), errors.Is(err, ErrInvalidSet), errors.Is(err, ErrNoData):
+                <span class="cov6" title="4">c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})</span>
         case errors.Is(err, gorm.ErrRecordNotFound):
-                <span class="cov0" title="0">c.JSON(http.StatusNotFound, gin.H{"error": "workout not found"})</span>
+                <span class="cov3" title="2">c.JSON(http.StatusNotFound, gin.H{"error": "workout not found"})</span>
         default:
-                <span class="cov0" title="0">c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})</span>
+                <span class="cov3" title="2">c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})</span>
         }
 }
 </pre>
 		
-		<pre class="file" id="file7" style="display: none">package workout
+		<pre class="file" id="file8" style="display: none">package workout
+
+import (
+        "errors"
+        "time"
+        "uuid"
+)
+
+type UoMType string
+
+const (
+        WeightedExercise UoMType = "weighted"
+        TimedExercise    UoMType = "timed"
+)
+
+var (
+        ErrInvalidTitle = errors.New("workout title is required")
+        ErrInvalidSet   = errors.New("set reps and weight must be valid")
+        ErrNoData       = errors.New("no data found")
+)
+
+type IWorkout interface {
+        validate() error
+}
+
+type Workout struct {
+        ID        uuid.UUID    `gorm:"primaryKey"`
+        User      string       `gorm:"not null;index"`
+        Title     string       `gorm:"not null"`
+        Notes     string       `gorm:"type:text"`
+        Date      time.Time    `gorm:"not null;index"`
+        Sets      []WorkoutSet `gorm:"foreignKey:WorkoutID;constraint:OnDelete:CASCADE"`
+        CreatedAt time.Time
+        UpdatedAt time.Time
+}
+
+type WorkoutSet struct {
+        ID        uuid.UUID `gorm:"primaryKey"`
+        WorkoutID uuid.UUID `gorm:"not null;index"`
+        Title     string    `gorm:"size:120;not null"`
+        SetNumber uint8     `gorm:"not null"`
+        Reps      uint16    `gorm:"not null"`
+        UoM       UoMType   `gorm:"size:100;not null"`
+        Load      float32   `gorm:"type:numeric(6,2);not null"`
+        Notes     string    `gorm:"type:text"`
+        CreatedAt time.Time
+}
+
+func (w *Workout) validate() error {
+        <span class="cov8" title="7">if w.Title == "" </span>{
+                <span class="cov1" title="1">return ErrInvalidTitle
+</span>        }
+        <span class="cov8" title="6">if w.Date.IsZero() </span>{
+                <span class="cov1" title="1">return ErrNoData
+</span>        }
+        <span class="cov7" title="5">for _, set := range w.Sets </span>{
+                <span class="cov6" title="4">if err := set.validate(); err != nil </span>{
+                        <span class="cov3" title="2">return err
+</span>                }
+        }
+        <span class="cov5" title="3">return nil</span>
+}
+
+func (s *WorkoutSet) validate() error {
+        <span class="cov10" title="9">if s.SetNumber &lt;= 0 || s.Reps &lt;= 0 || s.Load &lt; 0 || s.ID == uuid.Nil() </span>{
+                <span class="cov8" title="6">return ErrInvalidSet
+</span>        }
+        <span class="cov5" title="3">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">package workout
 
 import (
         "context"
@@ -508,19 +595,13 @@ func (r *gormRepository) ListByUser(ctx context.Context, user string) ([]Workout
 }
 </pre>
 		
-		<pre class="file" id="file8" style="display: none">package workout
+		<pre class="file" id="file10" style="display: none">package workout
 
 import (
         "context"
-        "errors"
         "strings"
         "time"
         "uuid"
-)
-
-var (
-        ErrInvalidTitle = errors.New("workout title is required")
-        ErrInvalidSet   = errors.New("set reps and weight must be valid")
 )
 
 type CreateWorkoutInput struct {
@@ -536,52 +617,41 @@ type Service struct {
 }
 
 func NewService(repo Repository) *Service {
-        <span class="cov0" title="0">return &amp;Service{repo: repo}
+        <span class="cov10" title="7">return &amp;Service{repo: repo}
 </span>}
 
 func (s *Service) CreateWorkout(ctx context.Context, input CreateWorkoutInput) (*Workout, error) {
-        <span class="cov0" title="0">title := strings.TrimSpace(input.Title)
-        if title == "" </span>{
-                <span class="cov0" title="0">return nil, ErrInvalidTitle
-</span>        }
 
-        <span class="cov0" title="0">for _, set := range input.Sets </span>{
-                <span class="cov0" title="0">if set.Reps &lt;= 0 || set.Load &lt; 0 || set.ID.String() == "" </span>{
-                        <span class="cov0" title="0">return nil, ErrInvalidSet
-</span>                }
-        }
-
-        <span class="cov0" title="0">workoutDate := input.Date
-        if workoutDate.IsZero() </span>{
-                <span class="cov0" title="0">workoutDate = time.Now()
-</span>        }
-
-        <span class="cov0" title="0">w := &amp;Workout{
+        <span class="cov6" title="3">w := &amp;Workout{
                 ID:    uuid.New(),
                 User:  input.User,
-                Title: title,
+                Title: strings.TrimSpace(input.Title),
                 Notes: strings.TrimSpace(input.Notes),
-                Date:  workoutDate,
+                Date:  input.Date,
                 Sets:  input.Sets,
 </span>        }
 
-        <span class="cov0" title="0">if err := s.repo.Create(ctx, w); err != nil </span>{
-                <span class="cov0" title="0">return nil, err
+        <span class="cov6" title="3">if err := w.validate(); err != nil </span>{
+                <span class="cov1" title="1">return nil, err
 </span>        }
 
-        <span class="cov0" title="0">return w, nil</span>
+        <span class="cov4" title="2">if err := s.repo.Create(ctx, w); err != nil </span>{
+                <span class="cov1" title="1">return nil, err
+</span>        }
+
+        <span class="cov1" title="1">return w, nil</span>
 }
 
 func (s *Service) GetWorkout(ctx context.Context, id uuid.UUID) (*Workout, error) {
-        <span class="cov0" title="0">return s.repo.GetByID(ctx, id)
+        <span class="cov4" title="2">return s.repo.GetByID(ctx, id)
 </span>}
 
 func (s *Service) ListUserWorkouts(ctx context.Context, user string) ([]Workout, error) {
-        <span class="cov0" title="0">return s.repo.ListByUser(ctx, user)
+        <span class="cov1" title="1">return s.repo.ListByUser(ctx, user)
 </span>}
 </pre>
 		
-		<pre class="file" id="file9" style="display: none">package main
+		<pre class="file" id="file11" style="display: none">package main
 
 import (
         "log"
