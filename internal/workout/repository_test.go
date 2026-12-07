@@ -109,7 +109,7 @@ func TestCreate(t *testing.T) {
 				Title:     "Squat",
 				SetNumber: 1,
 				Reps:      5,
-				UoM:       WeightedExercise,
+				UoMType:   WeightedExercise,
 				Load:      80,
 			},
 		},

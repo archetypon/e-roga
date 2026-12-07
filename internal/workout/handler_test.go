@@ -63,7 +63,7 @@ func TestHandlerCreate(t *testing.T) {
 		},
 	}
 	handler := NewHandler(NewService(repo))
-	body := []byte(`{"user":"alice","title":" Upper body ","notes":" strong ","date":"2026-01-02T00:00:00Z","sets":[{"set_number":1,"reps":5,"uom":"weighted","load":80,"notes":"first"}]}`)
+	body := []byte(`{"user":"alice","title":" Upper body ","notes":" strong ","date":"2026-01-02T00:00:00Z","sets":[{"set_number":1,"reps":5,"uom_type":"weighted","uom":"kg","load":"80","rest":0,"notes":"first"}]}`)
 	context, recorder := newHandlerTestContext(http.MethodPost, "/workouts", body)
 
 	handler.Create(context)
@@ -81,7 +81,7 @@ func TestHandlerCreate(t *testing.T) {
 		t.Fatalf("Create() set count = %d, want 1", len(captured.Sets))
 	}
 	set := captured.Sets[0]
-	if set.SetNumber != 1 || set.Reps != 5 || set.UoM != WeightedExercise || set.Load != 80 || set.Notes != "first" {
+	if set.SetNumber != 1 || set.Reps != 5 || set.UoMType != WeightedExercise || set.Load != 8000 || set.Notes != "first" {
 		t.Errorf("Create() set = %#v, want mapped request set", set)
 	}
 

@@ -19,40 +19,40 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
 }
 
-type createWorkoutRequest struct {
+type CreateWorkoutRequest struct {
 	ID    uuid.UUID          `json:"id"`
 	User  string             `json:"user" binding:"required"`
 	Title string             `json:"title" binding:"required"`
 	Notes string             `json:"notes"`
 	Date  time.Time          `json:"date"`
-	Sets  []createSetRequest `json:"sets"`
+	Sets  []CreateSetRequest `json:"sets"`
 }
 
-type createSetRequest struct {
-	ID        uuid.UUID `json:"id"`
-	SetNumber uint8     `json:"set_number"`
-	Reps      uint16    `json:"reps" binding:"required"`
-	UoM       UoMType   `json:"uom" binding:"required"`
-	Load      float32   `json:"load" binding:"required"`
-	Notes     string    `json:"notes"`
+type CreateSetRequest struct {
+	ID        uuid.UUID     `json:"id"`
+	SetNumber uint8         `json:"set_number"`
+	Reps      uint16        `json:"reps" binding:"required"`
+	UoMType   UoMType       `json:"uom_type" binding:"required"`
+	UoM       string        `json:"uom" binding:"required"`
+	Load      string        `json:"load" binding:"required"`
+	Rest      time.Duration `json:"rest" binding:"required"`
+	Notes     string        `json:"notes"`
 }
 
 func (h *Handler) Create(c *gin.Context) {
-	var req createWorkoutRequest
+	var req CreateWorkoutRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 	sets := make([]WorkoutSet, len(req.Sets))
 	for i, s := range req.Sets {
-		sets[i] = WorkoutSet{
-			ID:        uuid.New(),
-			SetNumber: s.SetNumber,
-			Reps:      s.Reps,
-			UoM:       s.UoM,
-			Load:      s.Load,
-			Notes:     s.Notes,
+		workoutSet, err := s.parse()
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
 		}
+		sets[i] = workoutSet
 	}
 
 	created, err := h.service.CreateWorkout(c.Request.Context(), CreateWorkoutInput{
