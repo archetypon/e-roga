@@ -69,13 +69,13 @@
 				
 				<option value="file6">github.com/archetypon/e-roga/internal/database/database.go (52.9%)</option>
 				
-				<option value="file7">github.com/archetypon/e-roga/internal/workout/handler.go (89.7%)</option>
+				<option value="file7">github.com/archetypon/e-roga/internal/workout/handler.go (88.2%)</option>
 				
 				<option value="file8">github.com/archetypon/e-roga/internal/workout/model.go (92.1%)</option>
 				
-				<option value="file9">github.com/archetypon/e-roga/internal/workout/repository.go (91.7%)</option>
+				<option value="file9">github.com/archetypon/e-roga/internal/workout/repository.go (35.5%)</option>
 				
-				<option value="file10">github.com/archetypon/e-roga/internal/workout/service.go (88.9%)</option>
+				<option value="file10">github.com/archetypon/e-roga/internal/workout/service.go (87.5%)</option>
 				
 				<option value="file11">github.com/archetypon/e-roga/main.go (0.0%)</option>
 				
@@ -213,6 +213,9 @@ func (routeBuilder *RouterBuilder) setWorkoutrouter(handler *workout.Handler) {
                 workouts.POST("", handler.Create)
                 workouts.GET("/:id", handler.GetByID)
                 workouts.GET("", handler.ListByUser)
+                workouts.PUT("/:id", handler.Update)
+                workouts.PATCH("/:id", handler.Update)
+                workouts.DELETE("/:id", handler.Delete)
 </span>        }
 
 }
@@ -374,19 +377,18 @@ type Handler struct {
 }
 
 func NewHandler(service *Service) *Handler {
-        <span class="cov10" title="12">return &amp;Handler{service: service}
+        <span class="cov10" title="18">return &amp;Handler{service: service}
 </span>}
 
-type CreateWorkoutRequest struct {
-        ID    uuid.UUID          `json:"id"`
-        User  string             `json:"user" binding:"required"`
-        Title string             `json:"title" binding:"required"`
-        Notes string             `json:"notes"`
-        Date  time.Time          `json:"date"`
-        Sets  []CreateSetRequest `json:"sets"`
+type WorkoutRequest struct {
+        User  string              `json:"user" binding:"required"`
+        Title string              `json:"title" binding:"required"`
+        Notes string              `json:"notes"`
+        Date  time.Time           `json:"date"`
+        Sets  []WorkoutSetRequest `json:"sets"`
 }
 
-type CreateSetRequest struct {
+type WorkoutSetRequest struct {
         ID        uuid.UUID     `json:"id"`
         SetNumber uint8         `json:"set_number"`
         Reps      uint16        `json:"reps" binding:"required"`
@@ -398,7 +400,7 @@ type CreateSetRequest struct {
 }
 
 func (h *Handler) Create(c *gin.Context) {
-        <span class="cov6" title="5">var req CreateWorkoutRequest
+        <span class="cov6" title="5">var req WorkoutRequest
         if err := c.ShouldBindJSON(&amp;req); err != nil </span>{
                 <span class="cov4" title="3">c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
                 return
@@ -460,12 +462,66 @@ func (h *Handler) ListByUser(c *gin.Context) {
         <span class="cov1" title="1">c.JSON(http.StatusOK, workouts)</span>
 }
 
+func (h *Handler) Update(c *gin.Context) {
+        <span class="cov4" title="3">id, err := uuid.Parse(c.Param("id"))
+        if err != nil </span>{
+                <span class="cov1" title="1">c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workout id"})
+                return
+</span>        }
+
+        <span class="cov3" title="2">var req WorkoutRequest
+        if err := c.ShouldBindJSON(&amp;req); err != nil </span>{
+                <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+                return
+</span>        }
+
+        <span class="cov3" title="2">sets := make([]WorkoutSet, len(req.Sets))
+        for i, s := range req.Sets </span>{
+                <span class="cov1" title="1">workoutSet, err := s.parse()
+                if err != nil </span>{
+                        <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+                        return
+</span>                }
+                <span class="cov1" title="1">sets[i] = workoutSet</span>
+        }
+
+        <span class="cov3" title="2">updated, err := h.service.UpdateWorkout(c.Request.Context(), id, UpdateWorkoutInput{
+                User:  req.User,
+                Title: req.Title,
+                Notes: req.Notes,
+                Date:  req.Date,
+                Sets:  sets,
+        })
+        if err != nil </span>{
+                <span class="cov1" title="1">h.handleError(c, err)
+                return
+</span>        }
+
+        <span class="cov1" title="1">c.JSON(http.StatusOK, updated)</span>
+}
+
+func (h *Handler) Delete(c *gin.Context) {
+        <span class="cov4" title="3">id, err := uuid.Parse(c.Param("id"))
+        if err != nil </span>{
+                <span class="cov1" title="1">c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workout id"})
+                return
+</span>        }
+
+        <span class="cov3" title="2">if err := h.service.DeleteWorkout(c.Request.Context(), id); err != nil </span>{
+                <span class="cov1" title="1">h.handleError(c, err)
+                return
+</span>        }
+
+        <span class="cov1" title="1">c.Status(http.StatusNoContent)
+        c.Writer.WriteHeaderNow()</span>
+}
+
 func (h *Handler) handleError(c *gin.Context, err error) {
-        <span class="cov8" title="7">switch </span>{
+        <span class="cov7" title="9">switch </span>{
         case errors.Is(err, ErrInvalidTitle), errors.Is(err, ErrInvalidSet), errors.Is(err, ErrNoData):
                 <span class="cov4" title="3">c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})</span>
         case errors.Is(err, gorm.ErrRecordNotFound):
-                <span class="cov3" title="2">c.JSON(http.StatusNotFound, gin.H{"error": "workout not found"})</span>
+                <span class="cov5" title="4">c.JSON(http.StatusNotFound, gin.H{"error": "workout not found"})</span>
         default:
                 <span class="cov3" title="2">c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})</span>
         }
@@ -528,36 +584,36 @@ type WorkoutSet struct {
 }
 
 func (w *Workout) validate() error {
-        <span class="cov7" title="6">if w.Title == "" </span>{
+        <span class="cov8" title="8">if w.Title == "" </span>{
                 <span class="cov1" title="1">return ErrInvalidTitle
 </span>        }
-        <span class="cov6" title="5">if w.Date.IsZero() </span>{
+        <span class="cov7" title="7">if w.Date.IsZero() </span>{
                 <span class="cov1" title="1">return ErrNoData
 </span>        }
-        <span class="cov6" title="4">for _, set := range w.Sets </span>{
-                <span class="cov4" title="3">if err := set.validate(); err != nil </span>{
+        <span class="cov7" title="6">for _, set := range w.Sets </span>{
+                <span class="cov5" title="4">if err := set.validate(); err != nil </span>{
                         <span class="cov1" title="1">return err
 </span>                }
         }
-        <span class="cov4" title="3">return nil</span>
+        <span class="cov6" title="5">return nil</span>
 }
 
 func (s *WorkoutSet) validate() error {
-        <span class="cov8" title="8">if s.Rest &lt; 0 || s.Reps &lt;= 0 || s.Load &lt; 0 || s.ID == uuid.Nil() </span>{
+        <span class="cov8" title="9">if s.Rest &lt; 0 || s.Reps &lt;= 0 || s.Load &lt; 0 || s.ID == uuid.Nil() </span>{
                 <span class="cov6" title="5">return ErrInvalidSet
 </span>        }
-        <span class="cov4" title="3">return nil</span>
+        <span class="cov5" title="4">return nil</span>
 }
 
-func (s *CreateSetRequest) parse() (WorkoutSet, error) {
+func (s *WorkoutSetRequest) parse() (WorkoutSet, error) {
 
-        <span class="cov1" title="1">load, err := parseLoad(s.Load, s.UoM)
+        <span class="cov3" title="2">load, err := parseLoad(s.Load, s.UoM)
 </span>
-        <span class="cov1" title="1">if err != nil </span>{
+        <span class="cov3" title="2">if err != nil </span>{
                 <span class="cov0" title="0">return WorkoutSet{}, err
 </span>        }
 
-        <span class="cov1" title="1">return WorkoutSet{
+        <span class="cov3" title="2">return WorkoutSet{
                 ID:        uuid.New(),
                 SetNumber: s.SetNumber,
                 Reps:      s.Reps,
@@ -570,11 +626,11 @@ func (s *CreateSetRequest) parse() (WorkoutSet, error) {
 }
 
 func parseLoad(load string, uom string) (int64, error) {
-        <span class="cov10" title="12">strategy := parseStrategies[uom]
+        <span class="cov10" title="13">strategy := parseStrategies[uom]
         if strategy == nil </span>{
                 <span class="cov1" title="1">return 0, ErrInvalidUoM
 </span>        }
-        <span class="cov9" title="11">return strategy.parse(load)</span>
+        <span class="cov9" title="12">return strategy.parse(load)</span>
 }
 
 type iParseStrategy interface {
@@ -584,7 +640,7 @@ type iParseStrategy interface {
 type weightParseStrategy struct{}
 
 func (w weightParseStrategy) parse(load string) (int64, error) {
-        <span class="cov7" title="6">return parseDecimalLoad(load)
+        <span class="cov7" title="7">return parseDecimalLoad(load)
 </span>}
 
 type percentageParseStrategy struct{}
@@ -594,21 +650,21 @@ func (p percentageParseStrategy) parse(load string) (int64, error) {
 </span>}
 
 func parseDecimalLoad(load string) (int64, error) {
-        <span class="cov8" title="7">decimalLoad, err := strconv.ParseFloat(strings.TrimSpace(load), 64)
+        <span class="cov8" title="8">decimalLoad, err := strconv.ParseFloat(strings.TrimSpace(load), 64)
         if err != nil </span>{
                 <span class="cov1" title="1">return 0, ErrInvalidLoad
 </span>        }
-        <span class="cov7" title="6">if decimalLoad &lt; 0 || math.IsNaN(decimalLoad) || math.IsInf(decimalLoad, 0) </span>{
+        <span class="cov7" title="7">if decimalLoad &lt; 0 || math.IsNaN(decimalLoad) || math.IsInf(decimalLoad, 0) </span>{
                 <span class="cov1" title="1">return 0, ErrInvalidLoad
 </span>        }
-        <span class="cov6" title="5">intLoad := int64(math.Round(decimalLoad * 100))
+        <span class="cov7" title="6">intLoad := int64(math.Round(decimalLoad * 100))
         return intLoad, nil</span>
 }
 
 type durationParseStrategy struct{}
 
 func (d durationParseStrategy) parse(load string) (int64, error) {
-        <span class="cov6" title="4">_, timePart, found := strings.Cut(strings.TrimSpace(load), "T")
+        <span class="cov5" title="4">_, timePart, found := strings.Cut(strings.TrimSpace(load), "T")
         if !found || timePart == "" </span>{
                 <span class="cov3" title="2">return 0, ErrInvalidLoad
 </span>        }
@@ -644,6 +700,8 @@ type Repository interface {
         Create(ctx context.Context, w *Workout) error
         GetByID(ctx context.Context, id uuid.UUID) (*Workout, error)
         ListByUser(ctx context.Context, user string) ([]Workout, error)
+        Update(ctx context.Context, w *Workout) error
+        Delete(ctx context.Context, id uuid.UUID) error
 }
 
 type gormRepository struct {
@@ -681,6 +739,40 @@ func (r *gormRepository) ListByUser(ctx context.Context, user string) ([]Workout
 </span>        }
         <span class="cov5" title="2">return workouts, nil</span>
 }
+
+func (r *gormRepository) Update(ctx context.Context, w *Workout) error {
+        <span class="cov0" title="0">var existing Workout
+        if err := r.db.WithContext(ctx).First(&amp;existing, "id = ?", w.ID).Error; err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
+
+        <span class="cov0" title="0">return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error </span>{
+                <span class="cov0" title="0">if err := tx.Where("workout_id = ?", w.ID).Delete(&amp;WorkoutSet{}).Error; err != nil </span>{
+                        <span class="cov0" title="0">return err
+</span>                }
+                <span class="cov0" title="0">if err := tx.Omit("Sets").Save(w).Error; err != nil </span>{
+                        <span class="cov0" title="0">return err
+</span>                }
+                <span class="cov0" title="0">if len(w.Sets) == 0 </span>{
+                        <span class="cov0" title="0">return nil
+</span>                }
+                <span class="cov0" title="0">for i := range w.Sets </span>{
+                        <span class="cov0" title="0">w.Sets[i].WorkoutID = w.ID
+</span>                }
+                <span class="cov0" title="0">return tx.Create(&amp;w.Sets).Error</span>
+        })
+}
+
+func (r *gormRepository) Delete(ctx context.Context, id uuid.UUID) error {
+        <span class="cov0" title="0">result := r.db.WithContext(ctx).Delete(&amp;Workout{}, "id = ?", id)
+        if result.Error != nil </span>{
+                <span class="cov0" title="0">return result.Error
+</span>        }
+        <span class="cov0" title="0">if result.RowsAffected == 0 </span>{
+                <span class="cov0" title="0">return gorm.ErrRecordNotFound
+</span>        }
+        <span class="cov0" title="0">return nil</span>
+}
 </pre>
 		
 		<pre class="file" id="file10" style="display: none">package workout
@@ -700,17 +792,25 @@ type CreateWorkoutInput struct {
         Sets  []WorkoutSet
 }
 
+type UpdateWorkoutInput struct {
+        User  string
+        Title string
+        Notes string
+        Date  time.Time
+        Sets  []WorkoutSet
+}
+
 type Service struct {
         repo Repository
 }
 
 func NewService(repo Repository) *Service {
-        <span class="cov10" title="7">return &amp;Service{repo: repo}
+        <span class="cov10" title="13">return &amp;Service{repo: repo}
 </span>}
 
 func (s *Service) CreateWorkout(ctx context.Context, input CreateWorkoutInput) (*Workout, error) {
 
-        <span class="cov4" title="2">w := &amp;Workout{
+        <span class="cov3" title="2">w := &amp;Workout{
                 ID:    uuid.New(),
                 User:  input.User,
                 Title: strings.TrimSpace(input.Title),
@@ -719,11 +819,11 @@ func (s *Service) CreateWorkout(ctx context.Context, input CreateWorkoutInput) (
                 Sets:  input.Sets,
 </span>        }
 
-        <span class="cov4" title="2">if err := w.validate(); err != nil </span>{
+        <span class="cov3" title="2">if err := w.validate(); err != nil </span>{
                 <span class="cov0" title="0">return nil, err
 </span>        }
 
-        <span class="cov4" title="2">if err := s.repo.Create(ctx, w); err != nil </span>{
+        <span class="cov3" title="2">if err := s.repo.Create(ctx, w); err != nil </span>{
                 <span class="cov1" title="1">return nil, err
 </span>        }
 
@@ -731,11 +831,34 @@ func (s *Service) CreateWorkout(ctx context.Context, input CreateWorkoutInput) (
 }
 
 func (s *Service) GetWorkout(ctx context.Context, id uuid.UUID) (*Workout, error) {
-        <span class="cov4" title="2">return s.repo.GetByID(ctx, id)
+        <span class="cov3" title="2">return s.repo.GetByID(ctx, id)
 </span>}
 
 func (s *Service) ListUserWorkouts(ctx context.Context, user string) ([]Workout, error) {
         <span class="cov1" title="1">return s.repo.ListByUser(ctx, user)
+</span>}
+
+func (s *Service) UpdateWorkout(ctx context.Context, id uuid.UUID, input UpdateWorkoutInput) (*Workout, error) {
+        <span class="cov3" title="2">w := &amp;Workout{
+                ID:    id,
+                User:  input.User,
+                Title: strings.TrimSpace(input.Title),
+                Notes: strings.TrimSpace(input.Notes),
+                Date:  input.Date,
+                Sets:  input.Sets,
+</span>        }
+
+        <span class="cov3" title="2">if err := w.validate(); err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+        <span class="cov3" title="2">if err := s.repo.Update(ctx, w); err != nil </span>{
+                <span class="cov1" title="1">return nil, err
+</span>        }
+        <span class="cov1" title="1">return w, nil</span>
+}
+
+func (s *Service) DeleteWorkout(ctx context.Context, id uuid.UUID) error {
+        <span class="cov3" title="2">return s.repo.Delete(ctx, id)
 </span>}
 </pre>
 		

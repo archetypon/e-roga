@@ -30,6 +30,9 @@ func (routeBuilder *RouterBuilder) setWorkoutrouter(handler *workout.Handler) {
 		workouts.POST("", handler.Create)
 		workouts.GET("/:id", handler.GetByID)
 		workouts.GET("", handler.ListByUser)
+		workouts.PUT("/:id", handler.Update)
+		workouts.PATCH("/:id", handler.Update)
+		workouts.DELETE("/:id", handler.Delete)
 	}
 
 }

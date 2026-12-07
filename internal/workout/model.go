@@ -75,7 +75,7 @@ func (s *WorkoutSet) validate() error {
 	return nil
 }
 
-func (s *CreateSetRequest) parse() (WorkoutSet, error) {
+func (s *WorkoutSetRequest) parse() (WorkoutSet, error) {
 
 	load, err := parseLoad(s.Load, s.UoM)
 

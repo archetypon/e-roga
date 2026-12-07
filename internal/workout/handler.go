@@ -19,16 +19,15 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
 }
 
-type CreateWorkoutRequest struct {
-	ID    uuid.UUID          `json:"id"`
-	User  string             `json:"user" binding:"required"`
-	Title string             `json:"title" binding:"required"`
-	Notes string             `json:"notes"`
-	Date  time.Time          `json:"date"`
-	Sets  []CreateSetRequest `json:"sets"`
+type WorkoutRequest struct {
+	User  string              `json:"user" binding:"required"`
+	Title string              `json:"title" binding:"required"`
+	Notes string              `json:"notes"`
+	Date  time.Time           `json:"date"`
+	Sets  []WorkoutSetRequest `json:"sets"`
 }
 
-type CreateSetRequest struct {
+type WorkoutSetRequest struct {
 	ID        uuid.UUID     `json:"id"`
 	SetNumber uint8         `json:"set_number"`
 	Reps      uint16        `json:"reps" binding:"required"`
@@ -40,7 +39,7 @@ type CreateSetRequest struct {
 }
 
 func (h *Handler) Create(c *gin.Context) {
-	var req CreateWorkoutRequest
+	var req WorkoutRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -100,6 +99,60 @@ func (h *Handler) ListByUser(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, workouts)
+}
+
+func (h *Handler) Update(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workout id"})
+		return
+	}
+
+	var req WorkoutRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	sets := make([]WorkoutSet, len(req.Sets))
+	for i, s := range req.Sets {
+		workoutSet, err := s.parse()
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		sets[i] = workoutSet
+	}
+
+	updated, err := h.service.UpdateWorkout(c.Request.Context(), id, UpdateWorkoutInput{
+		User:  req.User,
+		Title: req.Title,
+		Notes: req.Notes,
+		Date:  req.Date,
+		Sets:  sets,
+	})
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, updated)
+}
+
+func (h *Handler) Delete(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workout id"})
+		return
+	}
+
+	if err := h.service.DeleteWorkout(c.Request.Context(), id); err != nil {
+		h.handleError(c, err)
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+	c.Writer.WriteHeaderNow()
 }
 
 func (h *Handler) handleError(c *gin.Context, err error) {

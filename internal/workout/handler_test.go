@@ -19,6 +19,8 @@ type handlerTestRepository struct {
 	createFn     func(context.Context, *Workout) error
 	getByIDFn    func(context.Context, uuid.UUID) (*Workout, error)
 	listByUserFn func(context.Context, string) ([]Workout, error)
+	updateFn     func(context.Context, *Workout) error
+	deleteFn     func(context.Context, uuid.UUID) error
 }
 
 func (r *handlerTestRepository) Create(ctx context.Context, workout *Workout) error {
@@ -40,6 +42,20 @@ func (r *handlerTestRepository) ListByUser(ctx context.Context, user string) ([]
 		return r.listByUserFn(ctx, user)
 	}
 	return nil, nil
+}
+
+func (r *handlerTestRepository) Update(ctx context.Context, workout *Workout) error {
+	if r.updateFn != nil {
+		return r.updateFn(ctx, workout)
+	}
+	return nil
+}
+
+func (r *handlerTestRepository) Delete(ctx context.Context, id uuid.UUID) error {
+	if r.deleteFn != nil {
+		return r.deleteFn(ctx, id)
+	}
+	return nil
 }
 
 func newHandlerTestContext(method, target string, body []byte) (*gin.Context, *httptest.ResponseRecorder) {
@@ -217,6 +233,120 @@ func TestHandlerListByUserRequiresUser(t *testing.T) {
 	if recorder.Code != http.StatusBadRequest {
 		t.Errorf("ListByUser() status = %d, want %d", recorder.Code, http.StatusBadRequest)
 	}
+}
+
+func TestHandlerUpdate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	workoutID := uuid.New()
+	var captured *Workout
+	repo := &handlerTestRepository{
+		updateFn: func(_ context.Context, workout *Workout) error {
+			captured = workout
+			return nil
+		},
+	}
+	handler := NewHandler(NewService(repo))
+	body := []byte(`{"user":"alice","title":" Updated ","notes":" revised ","date":"2026-01-02T00:00:00Z","sets":[{"set_number":1,"reps":5,"uom_type":"weighted","uom":"kg","load":"82.5","rest":0}]}`)
+	context, recorder := newHandlerTestContext(http.MethodPut, "/workouts/"+workoutID.String(), body)
+	context.Params = gin.Params{{Key: "id", Value: workoutID.String()}}
+
+	handler.Update(context)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("Update() status = %d, want %d; body = %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	if captured == nil {
+		t.Fatal("Update() did not call repository")
+	}
+	if captured.ID != workoutID || captured.Title != "Updated" || captured.Notes != "revised" {
+		t.Errorf("Update() workout = %#v, want mapped update", captured)
+	}
+	if len(captured.Sets) != 1 || captured.Sets[0].Load != 8250 {
+		t.Errorf("Update() sets = %#v, want mapped set", captured.Sets)
+	}
+}
+
+func TestHandlerUpdateBadRequestAndNotFound(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	handler := NewHandler(NewService(&handlerTestRepository{}))
+
+	t.Run("invalid UUID", func(t *testing.T) {
+		context, recorder := newHandlerTestContext(http.MethodPut, "/workouts/not-a-uuid", []byte(`{}`))
+		context.Params = gin.Params{{Key: "id", Value: "not-a-uuid"}}
+		handler.Update(context)
+		if recorder.Code != http.StatusBadRequest {
+			t.Errorf("Update() status = %d, want %d", recorder.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		id := uuid.New()
+		repo := &handlerTestRepository{
+			updateFn: func(context.Context, *Workout) error {
+				return gorm.ErrRecordNotFound
+			},
+		}
+		handler := NewHandler(NewService(repo))
+		body := []byte(`{"user":"alice","title":"Updated","date":"2026-01-02T00:00:00Z","sets":[]}`)
+		context, recorder := newHandlerTestContext(http.MethodPut, "/workouts/"+id.String(), body)
+		context.Params = gin.Params{{Key: "id", Value: id.String()}}
+		handler.Update(context)
+		if recorder.Code != http.StatusNotFound {
+			t.Errorf("Update() status = %d, want %d", recorder.Code, http.StatusNotFound)
+		}
+	})
+}
+
+func TestHandlerDelete(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	workoutID := uuid.New()
+	repo := &handlerTestRepository{
+		deleteFn: func(_ context.Context, id uuid.UUID) error {
+			if id != workoutID {
+				t.Errorf("Delete() id = %v, want %v", id, workoutID)
+			}
+			return nil
+		},
+	}
+	handler := NewHandler(NewService(repo))
+	context, recorder := newHandlerTestContext(http.MethodDelete, "/workouts/"+workoutID.String(), nil)
+	context.Params = gin.Params{{Key: "id", Value: workoutID.String()}}
+
+	handler.Delete(context)
+
+	if recorder.Code != http.StatusNoContent {
+		t.Errorf("Delete() status = %d, want %d", recorder.Code, http.StatusNoContent)
+	}
+}
+
+func TestHandlerDeleteBadRequestAndNotFound(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("invalid UUID", func(t *testing.T) {
+		handler := NewHandler(NewService(&handlerTestRepository{}))
+		context, recorder := newHandlerTestContext(http.MethodDelete, "/workouts/not-a-uuid", nil)
+		context.Params = gin.Params{{Key: "id", Value: "not-a-uuid"}}
+		handler.Delete(context)
+		if recorder.Code != http.StatusBadRequest {
+			t.Errorf("Delete() status = %d, want %d", recorder.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		id := uuid.New()
+		repo := &handlerTestRepository{
+			deleteFn: func(context.Context, uuid.UUID) error {
+				return gorm.ErrRecordNotFound
+			},
+		}
+		handler := NewHandler(NewService(repo))
+		context, recorder := newHandlerTestContext(http.MethodDelete, "/workouts/"+id.String(), nil)
+		context.Params = gin.Params{{Key: "id", Value: id.String()}}
+		handler.Delete(context)
+		if recorder.Code != http.StatusNotFound {
+			t.Errorf("Delete() status = %d, want %d", recorder.Code, http.StatusNotFound)
+		}
+	})
 }
 
 func TestHandlerHandleError(t *testing.T) {
