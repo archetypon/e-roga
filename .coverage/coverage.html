@@ -61,7 +61,7 @@
 				
 				<option value="file2">github.com/archetypon/e-roga/cmd/migration.go (0.0%)</option>
 				
-				<option value="file3">github.com/archetypon/e-roga/cmd/router.go (0.0%)</option>
+				<option value="file3">github.com/archetypon/e-roga/cmd/router.go (58.3%)</option>
 				
 				<option value="file4">github.com/archetypon/e-roga/cmd/server.go (0.0%)</option>
 				
@@ -69,15 +69,17 @@
 				
 				<option value="file6">github.com/archetypon/e-roga/internal/database/database.go (52.9%)</option>
 				
-				<option value="file7">github.com/archetypon/e-roga/internal/workout/handler.go (88.2%)</option>
+				<option value="file7">github.com/archetypon/e-roga/internal/workout/handler.go (81.7%)</option>
 				
 				<option value="file8">github.com/archetypon/e-roga/internal/workout/model.go (92.1%)</option>
 				
-				<option value="file9">github.com/archetypon/e-roga/internal/workout/repository.go (35.5%)</option>
+				<option value="file9">github.com/archetypon/e-roga/internal/workout/repository.go (44.4%)</option>
 				
 				<option value="file10">github.com/archetypon/e-roga/internal/workout/service.go (87.5%)</option>
 				
 				<option value="file11">github.com/archetypon/e-roga/main.go (0.0%)</option>
+				
+				<option value="file12">github.com/archetypon/e-roga/web/node_modules/flatted/golang/pkg/flatted/flatted.go (0.0%)</option>
 				
 				</select>
 			</div>
@@ -108,7 +110,7 @@ import (
 )
 
 func Execute() (result error) {
-        <span class="cov0" title="0">db, sqlDB, err := initializeDatabase()
+        <span class="cov0" title="0">db, sqlDB, err := InitializeDatabase()
         if err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
@@ -125,13 +127,14 @@ func Execute() (result error) {
                 <span class="cov0" title="0">return err</span>
         }
 
-        <span class="cov0" title="0">workoutHandler := buildWorkoutHandler(db)
+        <span class="cov0" title="0">workoutHandler := BuildWorkoutHandler(db)
 </span>
-        <span class="cov0" title="0">routerBuilder := newRouterBuilder()
-        routerBuilder.setWorkoutrouter(workoutHandler)
-        router := routerBuilder.build()
+        <span class="cov0" title="0">routerBuilder := NewRouterBuilder()
+        routerBuilder.SetWorkoutRouter(workoutHandler)
+        routerBuilder.SetStaticRouter()
+        router := routerBuilder.Build()
 </span>
-        <span class="cov0" title="0">return startServer(router)</span>
+        <span class="cov0" title="0">return StartServer(router)</span>
 }
 </pre>
 		
@@ -145,7 +148,7 @@ import (
         "gorm.io/gorm"
 )
 
-func initializeDatabase() (*gorm.DB, *sql.DB, error) {
+func InitializeDatabase() (*gorm.DB, *sql.DB, error) {
         <span class="cov0" title="0">db, err := database.Open()
         if err != nil </span>{
                 <span class="cov0" title="0">return nil, nil, fmt.Errorf("error opening database: %w", err)
@@ -184,6 +187,12 @@ func Migrate(db *gorm.DB) error {
 		<pre class="file" id="file3" style="display: none">package cmd
 
 import (
+        "errors"
+        "net/http"
+        "os"
+        "path/filepath"
+        "strings"
+
         "github.com/archetypon/e-roga/internal/workout"
         "github.com/gin-gonic/gin"
 )
@@ -194,18 +203,19 @@ type IRouteBuilder interface {
 }
 
 type RouterBuilder struct {
-        router gin.Engine
+        router *gin.Engine
         v1api  gin.RouterGroup
 }
 
-func newRouterBuilder() *RouterBuilder {
-        <span class="cov0" title="0">return &amp;RouterBuilder{
-                router: *gin.Default(),
-                v1api:  *gin.Default().Group("/api/v1"),
+func NewRouterBuilder() *RouterBuilder {
+        <span class="cov10" title="4">router := gin.Default()
+        return &amp;RouterBuilder{
+                router: router,
+                v1api:  *router.Group("/api/v1"),
 </span>        }
 }
 
-func (routeBuilder *RouterBuilder) setWorkoutrouter(handler *workout.Handler) {
+func (routeBuilder *RouterBuilder) SetWorkoutRouter(handler *workout.Handler) {
 
         <span class="cov0" title="0">api := routeBuilder.v1api
 </span>        {
@@ -220,8 +230,48 @@ func (routeBuilder *RouterBuilder) setWorkoutrouter(handler *workout.Handler) {
 
 }
 
-func (r *RouterBuilder) build() *gin.Engine {
-        <span class="cov0" title="0">return &amp;r.router
+func (routeBuilder *RouterBuilder) SetStaticRouter() {
+        <span class="cov0" title="0">routeBuilder.setStaticRouter("./web/dist")
+</span>}
+
+func (routeBuilder *RouterBuilder) setStaticRouter(staticRoot string) {
+        <span class="cov10" title="4">staticFiles := gin.Dir(staticRoot, false)
+        fileServer := http.FileServer(staticFiles)
+        routeBuilder.router.NoRoute(func(c *gin.Context) </span>{
+                <span class="cov10" title="4">requestPath := c.Request.URL.Path
+                if c.Request.Method != http.MethodGet &amp;&amp; c.Request.Method != http.MethodHead </span>{
+                        <span class="cov0" title="0">c.AbortWithStatus(http.StatusNotFound)
+                        return
+</span>                }
+                <span class="cov10" title="4">if requestPath == "/api" || strings.HasPrefix(requestPath, "/api/") </span>{
+                        <span class="cov1" title="1">c.AbortWithStatus(http.StatusNotFound)
+                        return
+</span>                }
+
+                <span class="cov8" title="3">file, err := staticFiles.Open(requestPath)
+                if err == nil </span>{
+                        <span class="cov1" title="1">if closeErr := file.Close(); closeErr != nil </span>{
+                                <span class="cov0" title="0">c.AbortWithStatus(http.StatusInternalServerError)
+                                return
+</span>                        }
+                        <span class="cov1" title="1">fileServer.ServeHTTP(c.Writer, c.Request)
+                        return</span>
+                }
+                <span class="cov5" title="2">if !errors.Is(err, os.ErrNotExist) </span>{
+                        <span class="cov0" title="0">c.AbortWithStatus(http.StatusInternalServerError)
+                        return
+</span>                }
+                <span class="cov5" title="2">if !strings.Contains(c.GetHeader("Accept"), "text/html") ||
+                        strings.HasPrefix(requestPath, "/assets/") || filepath.Ext(requestPath) != "" </span>{
+                        <span class="cov1" title="1">c.AbortWithStatus(http.StatusNotFound)
+                        return
+</span>                }
+                <span class="cov1" title="1">c.File(filepath.Join(staticRoot, "index.html"))</span>
+        })
+}
+
+func (r *RouterBuilder) Build() *gin.Engine {
+        <span class="cov10" title="4">return r.router
 </span>}
 </pre>
 		
@@ -234,7 +284,7 @@ import (
         "time"
 )
 
-func startServer(handler http.Handler) error {
+func StartServer(handler http.Handler) error {
         <span class="cov0" title="0">server := &amp;http.Server{
                 Addr:         ":8080",
                 Handler:      handler,
@@ -256,7 +306,7 @@ import (
         "gorm.io/gorm"
 )
 
-func buildWorkoutHandler(db *gorm.DB) *workout.Handler {
+func BuildWorkoutHandler(db *gorm.DB) *workout.Handler {
         <span class="cov0" title="0">repo := workout.NewRepository(db)
         service := workout.NewService(repo)
         return workout.NewHandler(service)
@@ -447,13 +497,35 @@ func (h *Handler) GetByID(c *gin.Context) {
 }
 
 func (h *Handler) ListByUser(c *gin.Context) {
+
+        <span class="cov3" title="2">var from time.Time
+        var to time.Time
+        var err error = nil
+</span>
         <span class="cov3" title="2">user := strings.TrimSpace(c.Query("user"))
         if user == "" </span>{
                 <span class="cov1" title="1">c.JSON(http.StatusBadRequest, gin.H{"error": "valid user query param is required"})
                 return
 </span>        }
 
-        <span class="cov1" title="1">workouts, err := h.service.ListUserWorkouts(c.Request.Context(), user)
+        <span class="cov1" title="1">fromDate := strings.TrimSpace(c.Query("fromDate"))
+        if fromDate != "" </span>{
+                <span class="cov0" title="0">from, err = time.Parse(time.DateOnly, fromDate)
+                if err != nil </span>{
+                        <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": "invalid date format"})
+                        return
+</span>                }
+        }
+
+        <span class="cov1" title="1">toDate := strings.TrimSpace(c.Query("toDate"))
+        if toDate != "" </span>{
+                <span class="cov0" title="0">to, err = time.Parse(time.DateOnly, toDate)
+                if err != nil </span>{
+                        <span class="cov0" title="0">c.JSON(http.StatusBadRequest, gin.H{"error": "invalid date format"})
+</span>                }
+        }
+
+        <span class="cov1" title="1">workouts, err := h.service.ListUserWorkoutsByDate(c.Request.Context(), user, from, to)
         if err != nil </span>{
                 <span class="cov0" title="0">h.handleError(c, err)
                 return
@@ -691,6 +763,7 @@ var parseStrategies = map[string]iParseStrategy{
 
 import (
         "context"
+        "time"
         "uuid"
 
         "gorm.io/gorm"
@@ -699,7 +772,7 @@ import (
 type Repository interface {
         Create(ctx context.Context, w *Workout) error
         GetByID(ctx context.Context, id uuid.UUID) (*Workout, error)
-        ListByUser(ctx context.Context, user string) ([]Workout, error)
+        ListUserWorkoutsByDate(ctx context.Context, user string, from time.Time, to time.Time) ([]Workout, error)
         Update(ctx context.Context, w *Workout) error
         Delete(ctx context.Context, id uuid.UUID) error
 }
@@ -709,7 +782,7 @@ type gormRepository struct {
 }
 
 func NewRepository(db *gorm.DB) Repository {
-        <span class="cov10" title="4">return &amp;gormRepository{db: db}
+        <span class="cov10" title="5">return &amp;gormRepository{db: db}
 </span>}
 
 func (r *gormRepository) Create(ctx context.Context, w *Workout) error {
@@ -717,7 +790,7 @@ func (r *gormRepository) Create(ctx context.Context, w *Workout) error {
 </span>}
 
 func (r *gormRepository) GetByID(ctx context.Context, id uuid.UUID) (*Workout, error) {
-        <span class="cov5" title="2">var w Workout
+        <span class="cov4" title="2">var w Workout
         err := r.db.WithContext(ctx).
                 Preload("Sets").
                 First(&amp;w, "id = ?", id).Error
@@ -725,19 +798,6 @@ func (r *gormRepository) GetByID(ctx context.Context, id uuid.UUID) (*Workout, e
                 <span class="cov1" title="1">return nil, err
 </span>        }
         <span class="cov1" title="1">return &amp;w, nil</span>
-}
-
-func (r *gormRepository) ListByUser(ctx context.Context, user string) ([]Workout, error) {
-        <span class="cov5" title="2">var workouts []Workout
-        err := r.db.WithContext(ctx).
-                Preload("Sets").
-                Where("user = ?", user).
-                Order("date DESC").
-                Find(&amp;workouts).Error
-        if err != nil </span>{
-                <span class="cov0" title="0">return nil, err
-</span>        }
-        <span class="cov5" title="2">return workouts, nil</span>
 }
 
 func (r *gormRepository) Update(ctx context.Context, w *Workout) error {
@@ -772,6 +832,25 @@ func (r *gormRepository) Delete(ctx context.Context, id uuid.UUID) error {
                 <span class="cov0" title="0">return gorm.ErrRecordNotFound
 </span>        }
         <span class="cov0" title="0">return nil</span>
+}
+
+func (r *gormRepository) ListUserWorkoutsByDate(ctx context.Context, user string, from time.Time, to time.Time) ([]Workout, error) {
+        <span class="cov7" title="3">var workouts []Workout
+        query := r.db.WithContext(ctx).
+                Preload("Sets").
+                Where("user = ?", user).
+                Order("date ASC")
+        if !from.IsZero() </span>{
+                <span class="cov7" title="3">query.Where("date &gt;= ?", from)
+</span>        }
+        <span class="cov7" title="3">if !to.IsZero() </span>{
+                <span class="cov1" title="1">query.Where("date &lt;= ?", to)
+</span>        }
+        <span class="cov7" title="3">err := query.Find(&amp;workouts).Error
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+        <span class="cov7" title="3">return workouts, nil</span>
 }
 </pre>
 		
@@ -834,8 +913,8 @@ func (s *Service) GetWorkout(ctx context.Context, id uuid.UUID) (*Workout, error
         <span class="cov3" title="2">return s.repo.GetByID(ctx, id)
 </span>}
 
-func (s *Service) ListUserWorkouts(ctx context.Context, user string) ([]Workout, error) {
-        <span class="cov1" title="1">return s.repo.ListByUser(ctx, user)
+func (s *Service) ListUserWorkoutsByDate(ctx context.Context, user string, from time.Time, to time.Time) ([]Workout, error) {
+        <span class="cov1" title="1">return s.repo.ListUserWorkoutsByDate(ctx, user, from, to)
 </span>}
 
 func (s *Service) UpdateWorkout(ctx context.Context, id uuid.UUID, input UpdateWorkoutInput) (*Workout, error) {
@@ -874,6 +953,397 @@ func main() {
         <span class="cov0" title="0">if err := cmd.Execute(); err != nil </span>{
                 <span class="cov0" title="0">log.Fatal(err)
 </span>        }
+}
+</pre>
+		
+		<pre class="file" id="file12" style="display: none">package flatted
+
+import (
+        "encoding/json"
+        "fmt"
+        "reflect"
+        "sort"
+        "strconv"
+        "strings"
+)
+
+// flattedIndex is a internal type used to distinguish between
+// actual strings and flatted indices during the reconstruction phase.
+type flattedIndex string
+
+// Stringify converts a Go value into a specialized flatted JSON string.
+func Stringify(value, replacer, space any) (string, error) {
+        <span class="cov0" title="0">knownKeys := []any{}
+        knownValues := []string{}
+        input := []any{}
+</span>
+        <span class="cov0" title="0">index := func(v any) string </span>{
+                <span class="cov0" title="0">input = append(input, v)
+                idx := strconv.Itoa(len(input) - 1)
+                knownKeys = append(knownKeys, v)
+                knownValues = append(knownValues, idx)
+                return idx
+</span>        }
+
+        <span class="cov0" title="0">relate := func(v any) any </span>{
+                <span class="cov0" title="0">if v == nil </span>{
+                        <span class="cov0" title="0">return nil
+</span>                }
+                <span class="cov0" title="0">rv := reflect.ValueOf(v)
+                kind := rv.Kind()
+                if kind == reflect.String || kind == reflect.Slice || kind == reflect.Map || kind == reflect.Pointer </span>{
+                        <span class="cov0" title="0">for i, k := range knownKeys </span>{
+                                <span class="cov0" title="0">if kind == reflect.String </span>{
+                                        <span class="cov0" title="0">if k == v </span>{
+                                                <span class="cov0" title="0">return knownValues[i]
+</span>                                        }
+                                } else {
+                                        <span class="cov0" title="0">rk := reflect.ValueOf(k)
+                                        if rk.Kind() == kind &amp;&amp; rk.Pointer() == rv.Pointer() </span>{
+                                                <span class="cov0" title="0">return knownValues[i]
+</span>                                        }
+                                }
+                        }
+                        <span class="cov0" title="0">return index(v)</span>
+                }
+                <span class="cov0" title="0">return v</span>
+        }
+
+        <span class="cov0" title="0">transform := func(v any) any </span>{
+                <span class="cov0" title="0">rv := reflect.ValueOf(v)
+                if !rv.IsValid() </span>{
+                        <span class="cov0" title="0">return nil
+</span>                }
+                <span class="cov0" title="0">if _, ok := v.(json.Marshaler); ok </span>{
+                        <span class="cov0" title="0">return v
+</span>                }
+                // Dereference pointers to process the underlying Slice, Map, or Array
+                <span class="cov0" title="0">for rv.Kind() == reflect.Pointer &amp;&amp; !rv.IsNil() </span>{
+                        <span class="cov0" title="0">rv = rv.Elem()
+</span>                }
+                <span class="cov0" title="0">switch rv.Kind() </span>{
+                case reflect.Slice, reflect.Array:
+                        <span class="cov0" title="0">res := make([]any, rv.Len())
+                        for i := 0; i &lt; rv.Len(); i++ </span>{
+                                <span class="cov0" title="0">res[i] = relate(rv.Index(i).Interface())
+</span>                        }
+                        <span class="cov0" title="0">return res</span>
+                case reflect.Map:
+                        <span class="cov0" title="0">res := make(map[string]any)
+                        keys := rv.MapKeys()
+                        sort.Slice(keys, func(i, j int) bool </span>{
+                                <span class="cov0" title="0">return keys[i].String() &lt; keys[j].String()
+</span>                        })
+
+                        <span class="cov0" title="0">whitelist, isWhitelist := replacer.([]string)
+                        for _, key := range keys </span>{
+                                <span class="cov0" title="0">kStr := key.String()
+                                if isWhitelist </span>{
+                                        <span class="cov0" title="0">found := false
+                                        for _, w := range whitelist </span>{
+                                                <span class="cov0" title="0">if w == kStr </span>{
+                                                        <span class="cov0" title="0">found = true
+                                                        break</span>
+                                                }
+                                        }
+                                        <span class="cov0" title="0">if !found </span>{
+                                                <span class="cov0" title="0">continue</span>
+                                        }
+                                }
+                                <span class="cov0" title="0">res[kStr] = relate(rv.MapIndex(key).Interface())</span>
+                        }
+                        <span class="cov0" title="0">return res</span>
+                case reflect.Struct:
+                        <span class="cov0" title="0">res := make(map[string]any)
+                        t := rv.Type()
+                        for i := 0; i &lt; rv.NumField(); i++ </span>{
+                                <span class="cov0" title="0">field := t.Field(i)
+                                if field.PkgPath != "" </span>{
+                                        <span class="cov0" title="0">continue</span>
+                                }
+                                <span class="cov0" title="0">name := field.Name
+                                if tag := field.Tag.Get("json"); tag != "" </span>{
+                                        <span class="cov0" title="0">name = strings.Split(tag, ",")[0]
+</span>                                }
+                                <span class="cov0" title="0">res[name] = relate(rv.Field(i).Interface())</span>
+                        }
+                        <span class="cov0" title="0">return res</span>
+                default:
+                        <span class="cov0" title="0">return v</span>
+                }
+        }
+
+        <span class="cov0" title="0">index(value)
+        output := []any{}
+        for i := 0; i &lt; len(input); i++ </span>{
+                <span class="cov0" title="0">output = append(output, transform(input[i]))
+</span>        }
+
+        <span class="cov0" title="0">var b []byte
+        var err error
+        indent := ""
+        switch v := space.(type) </span>{
+        case string:
+                <span class="cov0" title="0">indent = v</span>
+        case int:
+                <span class="cov0" title="0">indent = strings.Repeat(" ", v)</span>
+        }
+
+        <span class="cov0" title="0">if indent != "" </span>{
+                <span class="cov0" title="0">b, err = json.MarshalIndent(output, "", indent)
+</span>        } else {
+                <span class="cov0" title="0">b, err = json.Marshal(output)
+</span>        }
+
+        <span class="cov0" title="0">if err != nil </span>{
+                <span class="cov0" title="0">return "", err
+</span>        }
+        <span class="cov0" title="0">return string(b), nil</span>
+}
+
+// Parse converts a specialized flatted string into a Go value.
+func Parse(text string, reviver func(key string, value any) any) (any, error) {
+        <span class="cov0" title="0">var jsonInput []any
+        if err := json.Unmarshal([]byte(text), &amp;jsonInput); err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+
+        <span class="cov0" title="0">wrapped := make([]any, len(jsonInput))
+        for i, v := range jsonInput </span>{
+                <span class="cov0" title="0">wrapped[i] = wrap(v)
+</span>        }
+
+        <span class="cov0" title="0">input := make([]any, len(wrapped))
+        for i, v := range wrapped </span>{
+                <span class="cov0" title="0">if fi, ok := v.(flattedIndex); ok </span>{
+                        <span class="cov0" title="0">input[i] = string(fi)
+</span>                } else {
+                        <span class="cov0" title="0">input[i] = v
+</span>                }
+        }
+
+        <span class="cov0" title="0">if len(input) == 0 </span>{
+                <span class="cov0" title="0">return nil, nil
+</span>        }
+
+        <span class="cov0" title="0">value := input[0]
+        if ptr, ok := containerPointer(value); ok </span>{
+                <span class="cov0" title="0">set := make(map[uintptr]bool)
+                set[ptr] = true
+                if err := link(value, input, set); err != nil </span>{
+                        <span class="cov0" title="0">return nil, err
+</span>                }
+                <span class="cov0" title="0">if reviver != nil </span>{
+                        <span class="cov0" title="0">return revive("", value, reviver), nil
+</span>                }
+                <span class="cov0" title="0">return value, nil</span>
+        }
+
+        <span class="cov0" title="0">if reviver != nil </span>{
+                <span class="cov0" title="0">return reviver("", value), nil
+</span>        }
+        <span class="cov0" title="0">return value, nil</span>
+}
+
+func revive(key string, value any, reviver func(k string, v any) any) any {
+        // Walk each container once so cycles and shared references terminate, while
+        // repeated references still reach the reviver itself. An explicit stack
+        // keeps long acyclic chains from growing the goroutine stack.
+        <span class="cov0" title="0">seen := make(map[uintptr]bool)
+        stack := []reviveStep{{key: key, value: value}}
+        var result any
+</span>
+        <span class="cov0" title="0">for len(stack) &gt; 0 </span>{
+                <span class="cov0" title="0">step := stack[len(stack)-1]
+                stack = stack[:len(stack)-1]
+</span>
+                <span class="cov0" title="0">if step.leave </span>{
+                        <span class="cov0" title="0">revived := reviver(step.key, step.value)
+                        assignRevived(step, revived, &amp;result)
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">if ptr, ok := containerPointer(step.value); ok &amp;&amp; !seen[ptr] </span>{
+                        <span class="cov0" title="0">seen[ptr] = true
+                        stack = append(stack, reviveStep{
+                                key: step.key, value: step.value, parent: step.parent,
+                                index: step.index, mapKey: step.mapKey, leave: true,
+                        })
+                        switch container := step.value.(type) </span>{
+                        case []any:
+                                <span class="cov0" title="0">for i := len(container) - 1; i &gt;= 0; i-- </span>{
+                                        <span class="cov0" title="0">stack = append(stack, reviveStep{
+                                                key: strconv.Itoa(i), value: container[i],
+                                                parent: container, index: i,
+                                        })
+</span>                                }
+                        case map[string]any:
+                                <span class="cov0" title="0">keys := make([]string, 0, len(container))
+                                for k := range container </span>{
+                                        <span class="cov0" title="0">keys = append(keys, k)
+</span>                                }
+                                <span class="cov0" title="0">sort.Strings(keys)
+                                for i := len(keys) - 1; i &gt;= 0; i-- </span>{
+                                        <span class="cov0" title="0">k := keys[i]
+                                        stack = append(stack, reviveStep{
+                                                key: k, value: container[k], parent: container, mapKey: k,
+                                        })
+</span>                                }
+                        }
+                        <span class="cov0" title="0">continue</span>
+                }
+
+                <span class="cov0" title="0">revived := reviver(step.key, step.value)
+                assignRevived(step, revived, &amp;result)</span>
+        }
+
+        <span class="cov0" title="0">return result</span>
+}
+
+type reviveStep struct {
+        key    string
+        value  any
+        parent any
+        index  int
+        mapKey string
+        leave  bool
+}
+
+func assignRevived(step reviveStep, value any, result *any) {
+        <span class="cov0" title="0">switch parent := step.parent.(type) </span>{
+        case nil:
+                <span class="cov0" title="0">*result = value</span>
+        case []any:
+                <span class="cov0" title="0">parent[step.index] = value</span>
+        case map[string]any:
+                <span class="cov0" title="0">parent[step.mapKey] = value</span>
+        }
+}
+
+func wrap(value any) any {
+        <span class="cov0" title="0">switch v := value.(type) </span>{
+        case string:
+                <span class="cov0" title="0">return flattedIndex(v)</span>
+        case []any:
+                <span class="cov0" title="0">wrapContainer(v)</span>
+        case map[string]any:
+                <span class="cov0" title="0">wrapContainer(v)</span>
+        }
+        <span class="cov0" title="0">return value</span>
+}
+
+func wrapContainer(value any) {
+        <span class="cov0" title="0">stack := []any{value}
+        for len(stack) &gt; 0 </span>{
+                <span class="cov0" title="0">current := stack[len(stack)-1]
+                stack = stack[:len(stack)-1]
+                switch container := current.(type) </span>{
+                case []any:
+                        <span class="cov0" title="0">for i, item := range container </span>{
+                                <span class="cov0" title="0">switch child := item.(type) </span>{
+                                case string:
+                                        <span class="cov0" title="0">container[i] = flattedIndex(child)</span>
+                                case []any:
+                                        <span class="cov0" title="0">stack = append(stack, child)</span>
+                                case map[string]any:
+                                        <span class="cov0" title="0">stack = append(stack, child)</span>
+                                }
+                        }
+                case map[string]any:
+                        <span class="cov0" title="0">for k, item := range container </span>{
+                                <span class="cov0" title="0">switch child := item.(type) </span>{
+                                case string:
+                                        <span class="cov0" title="0">container[k] = flattedIndex(child)</span>
+                                case []any:
+                                        <span class="cov0" title="0">stack = append(stack, child)</span>
+                                case map[string]any:
+                                        <span class="cov0" title="0">stack = append(stack, child)</span>
+                                }
+                        }
+                }
+        }
+}
+
+func containerPointer(value any) (uintptr, bool) {
+        <span class="cov0" title="0">rv := reflect.ValueOf(value)
+        if rv.IsValid() &amp;&amp; (rv.Kind() == reflect.Slice || rv.Kind() == reflect.Map) </span>{
+                <span class="cov0" title="0">return rv.Pointer(), true
+</span>        }
+        <span class="cov0" title="0">return 0, false</span>
+}
+
+func link(value any, input []any, set map[uintptr]bool) error {
+        // Resolve references with an explicit stack. Recursing per reference hop
+        // would let a shallow flatted array abort the process via stack exhaustion
+        // (GHSA-w3xw-5r53-33f3), even though JSON container nesting stays shallow.
+        <span class="cov0" title="0">stack := []any{value}
+        for len(stack) &gt; 0 </span>{
+                <span class="cov0" title="0">current := stack[len(stack)-1]
+                stack = stack[:len(stack)-1]
+                switch container := current.(type) </span>{
+                case []any:
+                        <span class="cov0" title="0">for i, item := range container </span>{
+                                <span class="cov0" title="0">fi, ok := item.(flattedIndex)
+                                if !ok </span>{
+                                        <span class="cov0" title="0">continue</span>
+                                }
+                                <span class="cov0" title="0">resolved, err := resolve(fi, input)
+                                if err != nil </span>{
+                                        <span class="cov0" title="0">return err
+</span>                                }
+                                <span class="cov0" title="0">container[i] = resolved
+                                if ptr, ok := containerPointer(resolved); ok &amp;&amp; !set[ptr] </span>{
+                                        <span class="cov0" title="0">set[ptr] = true
+                                        stack = append(stack, resolved)
+</span>                                }
+                        }
+                case map[string]any:
+                        <span class="cov0" title="0">for k, item := range container </span>{
+                                <span class="cov0" title="0">fi, ok := item.(flattedIndex)
+                                if !ok </span>{
+                                        <span class="cov0" title="0">continue</span>
+                                }
+                                <span class="cov0" title="0">resolved, err := resolve(fi, input)
+                                if err != nil </span>{
+                                        <span class="cov0" title="0">return err
+</span>                                }
+                                <span class="cov0" title="0">container[k] = resolved
+                                if ptr, ok := containerPointer(resolved); ok &amp;&amp; !set[ptr] </span>{
+                                        <span class="cov0" title="0">set[ptr] = true
+                                        stack = append(stack, resolved)
+</span>                                }
+                        }
+                }
+        }
+        <span class="cov0" title="0">return nil</span>
+}
+
+func resolve(fi flattedIndex, input []any) (any, error) {
+        <span class="cov0" title="0">idx, err := strconv.Atoi(string(fi))
+        if err != nil || idx &lt; 0 || idx &gt;= len(input) </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("flatted: invalid index %q", string(fi))
+</span>        }
+        <span class="cov0" title="0">return input[idx], nil</span>
+}
+
+// ToJSON converts a generic value into a JSON serializable object without losing recursion.
+func ToJSON(value any) (any, error) {
+        <span class="cov0" title="0">s, err := Stringify(value, nil, nil)
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+        <span class="cov0" title="0">var res any
+        err = json.Unmarshal([]byte(s), &amp;res)
+        return res, err</span>
+}
+
+// FromJSON converts a previously serialized object with recursion into a recursive one.
+func FromJSON(value any) (any, error) {
+        <span class="cov0" title="0">b, err := json.Marshal(value)
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+        <span class="cov0" title="0">return Parse(string(b), nil)</span>
 }
 </pre>
 		

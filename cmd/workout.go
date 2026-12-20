@@ -5,7 +5,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func buildWorkoutHandler(db *gorm.DB) *workout.Handler {
+func BuildWorkoutHandler(db *gorm.DB) *workout.Handler {
 	repo := workout.NewRepository(db)
 	service := workout.NewService(repo)
 	return workout.NewHandler(service)

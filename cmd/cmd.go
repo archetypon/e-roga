@@ -6,7 +6,7 @@ import (
 )
 
 func Execute() (result error) {
-	db, sqlDB, err := initializeDatabase()
+	db, sqlDB, err := InitializeDatabase()
 	if err != nil {
 		return err
 	}
@@ -23,11 +23,12 @@ func Execute() (result error) {
 		return err
 	}
 
-	workoutHandler := buildWorkoutHandler(db)
+	workoutHandler := BuildWorkoutHandler(db)
 
-	routerBuilder := newRouterBuilder()
-	routerBuilder.setWorkoutrouter(workoutHandler)
-	router := routerBuilder.build()
+	routerBuilder := NewRouterBuilder()
+	routerBuilder.SetWorkoutRouter(workoutHandler)
+	routerBuilder.SetStaticRouter()
+	router := routerBuilder.Build()
 
-	return startServer(router)
+	return StartServer(router)
 }

@@ -2,6 +2,7 @@ package workout
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"gorm.io/gorm"
@@ -10,7 +11,7 @@ import (
 type Repository interface {
 	Create(ctx context.Context, w *Workout) error
 	GetByID(ctx context.Context, id uuid.UUID) (*Workout, error)
-	ListByUser(ctx context.Context, user string) ([]Workout, error)
+	ListUserWorkoutsByDate(ctx context.Context, user string, from time.Time, to time.Time) ([]Workout, error)
 	Update(ctx context.Context, w *Workout) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }
@@ -36,19 +37,6 @@ func (r *gormRepository) GetByID(ctx context.Context, id uuid.UUID) (*Workout, e
 		return nil, err
 	}
 	return &w, nil
-}
-
-func (r *gormRepository) ListByUser(ctx context.Context, user string) ([]Workout, error) {
-	var workouts []Workout
-	err := r.db.WithContext(ctx).
-		Preload("Sets").
-		Where("user = ?", user).
-		Order("date DESC").
-		Find(&workouts).Error
-	if err != nil {
-		return nil, err
-	}
-	return workouts, nil
 }
 
 func (r *gormRepository) Update(ctx context.Context, w *Workout) error {
@@ -83,4 +71,23 @@ func (r *gormRepository) Delete(ctx context.Context, id uuid.UUID) error {
 		return gorm.ErrRecordNotFound
 	}
 	return nil
+}
+
+func (r *gormRepository) ListUserWorkoutsByDate(ctx context.Context, user string, from time.Time, to time.Time) ([]Workout, error) {
+	var workouts []Workout
+	query := r.db.WithContext(ctx).
+		Preload("Sets").
+		Where("user = ?", user).
+		Order("date ASC")
+	if !from.IsZero() {
+		query.Where("date >= ?", from)
+	}
+	if !to.IsZero() {
+		query.Where("date <= ?", to)
+	}
+	err := query.Find(&workouts).Error
+	if err != nil {
+		return nil, err
+	}
+	return workouts, nil
 }

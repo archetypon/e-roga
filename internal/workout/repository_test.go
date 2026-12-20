@@ -165,33 +165,58 @@ func TestGetByIDNotFound(t *testing.T) {
 	tx.Rollback()
 }
 
-func TestListByUser(t *testing.T) {
+func TestListByUserAndDate(t *testing.T) {
 	tx, repo := beginTestTx(t)
-	workouts, err := repo.ListByUser(context.Background(), "alice")
+	date := time.Date(2026, time.January, 3, 0, 0, 0, 0, time.UTC)
+	workouts, err := repo.ListUserWorkoutsByDate(context.Background(), "alice", date, time.Time{})
 	if err != nil {
-		t.Fatalf("ListByUser() error = %v", err)
+		t.Fatalf("ListUserWorkoutsByDate() error = %v", err)
 	}
-	if len(workouts) != 2 {
-		t.Fatalf("ListByUser() count = %d, want 2", len(workouts))
+	if len(workouts) != 1 {
+		t.Fatalf("ListUserWorkoutsByDate() count = %d, want 1", len(workouts))
 	}
-	if workouts[0].Title != "Newer" || workouts[1].Title != "Older" {
-		t.Errorf("ListByUser() titles = [%q, %q], want [Newer, Older]", workouts[0].Title, workouts[1].Title)
+	if workouts[0].Title != "Newer" {
+		t.Errorf("ListUserWorkoutsByDate() title = %q, want Newer", workouts[0].Title)
 	}
-	for _, workout := range workouts {
-		if workout.User != "alice" {
-			t.Errorf("ListByUser() returned user %q, want alice", workout.User)
-		}
-		if len(workout.Sets) != 1 {
-			t.Errorf("ListByUser() set count = %d, want 1", len(workout.Sets))
-		}
+	if workouts[0].User != "alice" {
+		t.Errorf("ListUserWorkoutsByDate() returned user %q, want alice", workouts[0].User)
+	}
+	if len(workouts[0].Sets) != 1 {
+		t.Errorf("ListUserWorkoutsByDate() set count = %d, want 1", len(workouts[0].Sets))
 	}
 
-	none, err := repo.ListByUser(context.Background(), "nobody")
+	none, err := repo.ListUserWorkoutsByDate(context.Background(), "alice", time.Date(2026, 1, 4, 0, 0, 0, 0, time.UTC), time.Time{})
 	if err != nil {
-		t.Fatalf("ListByUser() for unknown user error = %v", err)
+		t.Fatalf("ListUserWorkoutsByDate() for date with no workouts error = %v", err)
 	}
 	if len(none) != 0 {
-		t.Errorf("ListByUser() for unknown user returned %d records, want 0", len(none))
+		t.Errorf("ListUserWorkoutsByDate() for date with no workouts returned %d records, want 0", len(none))
+	}
+	tx.Rollback()
+}
+
+func TestListByUserWithinDateRange(t *testing.T) {
+	tx, repo := beginTestTx(t)
+	afterRange := Workout{
+		ID:    uuid.New(),
+		User:  "alice",
+		Title: "After range",
+		Date:  time.Date(2026, time.January, 4, 0, 0, 0, 0, time.UTC),
+	}
+	if err := tx.Create(&afterRange).Error; err != nil {
+		t.Fatalf("create workout outside date range: %v", err)
+	}
+
+	date := time.Date(2026, time.January, 3, 0, 0, 0, 0, time.UTC)
+	workouts, err := repo.ListUserWorkoutsByDate(context.Background(), "alice", date, date)
+	if err != nil {
+		t.Fatalf("ListUserWorkoutsByDate() error = %v", err)
+	}
+	if len(workouts) != 1 {
+		t.Fatalf("ListUserWorkoutsByDate() count = %d, want 1", len(workouts))
+	}
+	if workouts[0].Title != "Newer" {
+		t.Errorf("ListUserWorkoutsByDate() title = %q, want Newer", workouts[0].Title)
 	}
 	tx.Rollback()
 }

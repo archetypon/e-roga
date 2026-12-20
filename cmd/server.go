@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func startServer(handler http.Handler) error {
+func StartServer(handler http.Handler) error {
 	server := &http.Server{
 		Addr:         ":8080",
 		Handler:      handler,

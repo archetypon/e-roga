@@ -29,21 +29,22 @@ type IWorkout interface {
 }
 
 type Workout struct {
-	ID        uuid.UUID    `gorm:"primaryKey"`
-	User      string       `gorm:"not null;index"`
-	Title     string       `gorm:"not null"`
-	Notes     string       `gorm:"type:text"`
-	Date      time.Time    `gorm:"not null;index"`
-	Sets      []WorkoutSet `gorm:"foreignKey:WorkoutID;constraint:OnDelete:CASCADE"`
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID            uuid.UUID    `gorm:"primaryKey"`
+	User          string       `gorm:"not null;index"`
+	Title         string       `gorm:"not null"`
+	WorkoutNumber uint16       `gorm:"not null;default:0"`
+	Notes         string       `gorm:"type:text"`
+	Date          time.Time    `gorm:"not null;index"`
+	Sets          []WorkoutSet `gorm:"foreignKey:WorkoutID;constraint:OnDelete:CASCADE"`
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type WorkoutSet struct {
 	ID        uuid.UUID     `gorm:"primaryKey"`
 	WorkoutID uuid.UUID     `gorm:"not null;index"`
 	Title     string        `gorm:"size:120;not null"`
-	SetNumber uint8         `gorm:"not null"`
+	SetNumber uint8         `gorm:"not null;default:0"`
 	Reps      uint16        `gorm:"not null"`
 	UoMType   UoMType       `gorm:"size:100;not null"`
 	UoM       string        `gorm:"size:20;not null"`

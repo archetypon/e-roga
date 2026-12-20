@@ -20,11 +20,12 @@ func NewHandler(service *Service) *Handler {
 }
 
 type WorkoutRequest struct {
-	User  string              `json:"user" binding:"required"`
-	Title string              `json:"title" binding:"required"`
-	Notes string              `json:"notes"`
-	Date  time.Time           `json:"date"`
-	Sets  []WorkoutSetRequest `json:"sets"`
+	User          string              `json:"user" binding:"required"`
+	Title         string              `json:"title" binding:"required"`
+	WorkoutNumber uint16              `json:"workout_number"`
+	Notes         string              `json:"notes"`
+	Date          time.Time           `json:"date"`
+	Sets          []WorkoutSetRequest `json:"sets"`
 }
 
 type WorkoutSetRequest struct {
@@ -55,11 +56,12 @@ func (h *Handler) Create(c *gin.Context) {
 	}
 
 	created, err := h.service.CreateWorkout(c.Request.Context(), CreateWorkoutInput{
-		User:  req.User,
-		Title: req.Title,
-		Notes: req.Notes,
-		Date:  req.Date,
-		Sets:  sets,
+		User:          req.User,
+		Title:         req.Title,
+		WorkoutNumber: req.WorkoutNumber,
+		Notes:         req.Notes,
+		Date:          req.Date,
+		Sets:          sets,
 	})
 	if err != nil {
 		h.handleError(c, err)
@@ -86,13 +88,35 @@ func (h *Handler) GetByID(c *gin.Context) {
 }
 
 func (h *Handler) ListByUser(c *gin.Context) {
-	user := strings.TrimSpace(c.Query("user"))
+
+	var from time.Time
+	var to time.Time
+	var err error = nil
+
+	user := strings.TrimSpace(c.Param("userId"))
 	if user == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "valid user query param is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "valid user path param is required"})
 		return
 	}
 
-	workouts, err := h.service.ListUserWorkouts(c.Request.Context(), user)
+	fromDate := strings.TrimSpace(c.Query("fromDate"))
+	if fromDate != "" {
+		from, err = time.Parse(time.DateOnly, fromDate)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid date format"})
+			return
+		}
+	}
+
+	toDate := strings.TrimSpace(c.Query("toDate"))
+	if toDate != "" {
+		to, err = time.Parse(time.DateOnly, toDate)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid date format"})
+		}
+	}
+
+	workouts, err := h.service.ListUserWorkoutsByDate(c.Request.Context(), user, from, to)
 	if err != nil {
 		h.handleError(c, err)
 		return
@@ -125,11 +149,12 @@ func (h *Handler) Update(c *gin.Context) {
 	}
 
 	updated, err := h.service.UpdateWorkout(c.Request.Context(), id, UpdateWorkoutInput{
-		User:  req.User,
-		Title: req.Title,
-		Notes: req.Notes,
-		Date:  req.Date,
-		Sets:  sets,
+		User:          req.User,
+		Title:         req.Title,
+		WorkoutNumber: req.WorkoutNumber,
+		Notes:         req.Notes,
+		Date:          req.Date,
+		Sets:          sets,
 	})
 	if err != nil {
 		h.handleError(c, err)

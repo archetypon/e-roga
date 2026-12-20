@@ -16,11 +16,19 @@ import (
 )
 
 type handlerTestRepository struct {
-	createFn     func(context.Context, *Workout) error
-	getByIDFn    func(context.Context, uuid.UUID) (*Workout, error)
-	listByUserFn func(context.Context, string) ([]Workout, error)
-	updateFn     func(context.Context, *Workout) error
-	deleteFn     func(context.Context, uuid.UUID) error
+	createFn                 func(context.Context, *Workout) error
+	getByIDFn                func(context.Context, uuid.UUID) (*Workout, error)
+	listByUserFn             func(context.Context, string) ([]Workout, error)
+	listUserWorkoutsByDateFn func(context.Context, string, time.Time, time.Time) ([]Workout, error)
+	updateFn                 func(context.Context, *Workout) error
+	deleteFn                 func(context.Context, uuid.UUID) error
+}
+
+func (r *handlerTestRepository) ListUserWorkoutsByDate(ctx context.Context, user string, from time.Time, to time.Time) ([]Workout, error) {
+	if r.listUserWorkoutsByDateFn != nil {
+		return r.listUserWorkoutsByDateFn(ctx, user, from, to)
+	}
+	return nil, nil
 }
 
 func (r *handlerTestRepository) Create(ctx context.Context, workout *Workout) error {
@@ -203,18 +211,26 @@ func TestHandlerGetByIDBadRequestAndNotFound(t *testing.T) {
 	})
 }
 
-func TestHandlerListByUser(t *testing.T) {
+func TestHandlerListByUserAndDate(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	expected := []Workout{{User: "alice", Title: "Upper"}}
 	handler := NewHandler(NewService(&handlerTestRepository{
-		listByUserFn: func(_ context.Context, user string) ([]Workout, error) {
+		listUserWorkoutsByDateFn: func(_ context.Context, user string, from time.Time, to time.Time) ([]Workout, error) {
 			if user != "alice" {
 				t.Errorf("ListByUser() user = %q, want alice", user)
+			}
+			wantDate := time.Date(2026, time.January, 2, 0, 0, 0, 0, time.UTC)
+			if !from.Equal(wantDate) {
+				t.Errorf("ListByUser() from date = %v, want %v", from, wantDate)
+			}
+			if !to.IsZero() {
+				t.Errorf("ListByUser() to date = %v, want zero time", to)
 			}
 			return expected, nil
 		},
 	}))
-	context, recorder := newHandlerTestContext(http.MethodGet, "/workouts?user=alice", nil)
+	context, recorder := newHandlerTestContext(http.MethodGet, "/user/alice/workouts?fromDate=2026-01-02", nil)
+	context.Params = gin.Params{{Key: "userId", Value: "alice"}}
 
 	handler.ListByUser(context)
 
@@ -223,10 +239,10 @@ func TestHandlerListByUser(t *testing.T) {
 	}
 }
 
-func TestHandlerListByUserRequiresUser(t *testing.T) {
+func TestHandlerListByUserAndDateRequiresUserAndDate(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	handler := NewHandler(NewService(&handlerTestRepository{}))
-	context, recorder := newHandlerTestContext(http.MethodGet, "/workouts?user=++", nil)
+	context, recorder := newHandlerTestContext(http.MethodGet, "/user//workouts", nil)
 
 	handler.ListByUser(context)
 

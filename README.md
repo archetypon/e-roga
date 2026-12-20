@@ -6,7 +6,8 @@ A tool for the smart trainer
 By default, the API uses the `prod` profile and PostgreSQL. To run locally with an ephemeral in-memory SQLite database instead, start it with:
 
 ```sh
-APP_PROFILE=test go run ./cmd/api
+(cd web && npm ci && npm run build)
+APP_PROFILE=test go run .
 ```
 
 The test profile does not require PostgreSQL or `DATABASE_URL`; its data is discarded when the process exits.

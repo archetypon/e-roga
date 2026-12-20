@@ -8,7 +8,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func initializeDatabase() (*gorm.DB, *sql.DB, error) {
+func InitializeDatabase() (*gorm.DB, *sql.DB, error) {
 	db, err := database.Open()
 	if err != nil {
 		return nil, nil, fmt.Errorf("error opening database: %w", err)
